@@ -1,0 +1,245 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#071326">
+  <title>FINDLYX — Search Smarter, Find Better</title>
+  <style>
+    * { box-sizing: border-box; }
+    :root {
+      color-scheme: dark;
+      --bg: #071326;
+      --panel: rgba(15, 35, 62, .78);
+      --line: rgba(133, 180, 231, .18);
+      --muted: #9bb0ca;
+      --cyan: #48d9f5;
+    }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: Arial, sans-serif;
+      color: #f4f8ff;
+      text-align: center;
+      background:
+        radial-gradient(ellipse at 50% 5%, rgba(34,112,205,.28), transparent 42%),
+        radial-gradient(ellipse at 90% 55%, rgba(22,177,210,.10), transparent 35%),
+        var(--bg);
+    }
+    .page { width: min(100% - 32px, 900px); margin: auto; }
+    header { padding: 52px 0 24px; }
+    .logo {
+      width: 112px; height: 112px; object-fit: contain;
+      display: block; margin: 0 auto 15px;
+      border-radius: 24px;
+      filter: drop-shadow(0 8px 24px rgba(45,145,255,.22));
+    }
+    h1 {
+      direction: ltr;
+      font-size: clamp(38px, 8vw, 58px);
+      letter-spacing: 3px; margin: 0; font-weight: 800;
+      background: linear-gradient(90deg,#f7fbff 15%,#62dcff 55%,#438bff 90%);
+      -webkit-background-clip: text;
+      background-clip: text; color: transparent;
+    }
+    .english {
+      direction: ltr; color: #a9c3e2; margin-top: 9px;
+      font-size: 14px; letter-spacing: 1.4px;
+    }
+    .tagline { color: #d0deef; font-size: 17px; margin-top: 19px; }
+    .intro {
+      color: var(--muted); line-height: 1.8;
+      max-width: 570px; margin: 12px auto 0; font-size: 14px;
+    }
+    .search-panel {
+      margin: 28px auto 0; padding: 10px;
+      max-width: 720px; display: flex; gap: 9px;
+      border: 1px solid rgba(104,173,255,.32);
+      border-radius: 18px; background: rgba(13,31,55,.88);
+      box-shadow: 0 16px 55px rgba(0,0,0,.25), 0 0 28px rgba(40,139,255,.08);
+    }
+    input {
+      flex: 1; min-width: 0; border: 0; outline: 0;
+      background: transparent; color: white;
+      padding: 14px 15px; font-size: 16px; direction: auto;
+    }
+    input::placeholder { color: #8299b5; }
+    button {
+      border: 0; border-radius: 12px; padding: 0 27px;
+      color: #041326; font-size: 16px; font-weight: bold;
+      background: linear-gradient(135deg,#54e4f5,#438cff);
+      cursor: pointer; transition: transform .2s, opacity .2s;
+    }
+    button:hover { transform: translateY(-1px); }
+    button:disabled { opacity: .65; cursor: wait; transform: none; }
+    .hint { color: #8299b5; font-size: 12px; margin: 12px 0 0; }
+    #message { max-width: 720px; margin: 28px auto 0; text-align: right; }
+    .status {
+      color: #b9cce2; text-align: center; padding: 18px 12px;
+      border: 1px solid var(--line); border-radius: 14px;
+      background: rgba(13,31,55,.56); line-height: 1.8;
+    }
+    .loading {
+      display: flex; align-items: center;
+      justify-content: center; gap: 11px;
+    }
+    .spinner {
+      width: 19px; height: 19px;
+      border: 2px solid rgba(85,207,255,.25);
+      border-top-color: var(--cyan); border-radius: 50%;
+      animation: spin .8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .summary { color: #9eb6d2; font-size: 13px; margin: 0 3px 12px; }
+    .result {
+      background: var(--panel); border: 1px solid var(--line);
+      border-radius: 14px; padding: 18px; margin: 12px 0;
+      box-shadow: 0 8px 25px rgba(0,0,0,.12);
+    }
+    .result a {
+      color: #65dafa; font-size: 18px;
+      font-weight: bold; text-decoration: none;
+    }
+    .result a:hover { color: #a5edff; text-decoration: underline; }
+    .result p { color: #c0cfe1; line-height: 1.75; margin: 10px 0; }
+    .url {
+      direction: ltr; text-align: left; display: block;
+      color: #829bb9; overflow-wrap: anywhere;
+    }
+    .features {
+      display: grid; grid-template-columns: repeat(3,1fr);
+      gap: 12px; margin: 48px 0 0;
+    }
+    .feature {
+      border: 1px solid var(--line);
+      background: rgba(14,33,57,.48);
+      border-radius: 14px; padding: 17px 10px;
+    }
+    .feature strong {
+      display: block; color: #d9f5ff;
+      font-size: 14px; margin-bottom: 7px;
+    }
+    .feature span { color: #8fa8c5; font-size: 12px; line-height: 1.6; }
+    footer { color: #6f87a5; font-size: 12px; padding: 45px 0 24px; }
+    @media (max-width: 520px) {
+      header { padding-top: 34px; }
+      .logo { width: 94px; height: 94px; }
+      .search-panel { flex-direction: column; padding: 8px; border-radius: 15px; }
+      input { padding: 13px 12px; }
+      button { min-height: 48px; }
+      .features { grid-template-columns: 1fr; gap: 9px; margin-top: 35px; }
+      .feature { padding: 14px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: .01ms !important;
+        transition-duration: .01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header>
+      <img class="logo" src="./findlyx-logo-1.jpg" alt="شعار FINDLYX">
+      <h1>FINDLYX</h1>
+      <div class="english">SEARCH SMARTER, FIND BETTER</div>
+      <div class="tagline">الويب أوسع. اكتشفه بطريقتك.</div>
+      <p class="intro">مساحة بحث مجتمعية تساعدك على الوصول إلى ما تبحث عنه، بخطوات بسيطة وتجربة واضحة.</p>
+    </header>
+
+    <main>
+      <form class="search-panel" id="searchForm">
+        <input id="searchInput" type="search" placeholder="اكتب ما تريد البحث عنه..." aria-label="عبارة البحث" required>
+        <button type="submit">ابحث الآن</button>
+      </form>
+      <div class="hint">اكتب كلمة أو عبارة ثم اضغط على «ابحث الآن»</div>
+      <section id="message" aria-live="polite">
+        <div class="status">ابدأ رحلتك بالبحث عن شيء يثير فضولك.</div>
+      </section>
+      <section class="features" aria-label="مميزات FINDLYX">
+        <div class="feature"><strong>بحث بسيط</strong><span>واجهة واضحة وسهلة الاستخدام.</span></div>
+        <div class="feature"><strong>مشروع مجتمعي</strong><span>نطمح إلى تطويره بمساهمة المجتمع.</span></div>
+        <div class="feature"><strong>اكتشف المزيد</strong><span>ابدأ بكلمة، وافتح النتائج ذات الصلة.</span></div>
+      </section>
+    </main>
+    <footer>FINDLYX — مشروع بحث مجتمعي</footer>
+  </div>
+
+  <script>
+    const API_BASE = "https://findlyx-api.onrender.com";
+    const form = document.getElementById("searchForm");
+    const input = document.getElementById("searchInput");
+    const message = document.getElementById("message");
+
+    form.addEventListener("submit", async function(event) {
+      event.preventDefault();
+      const query = input.value.trim();
+      if (!query) return;
+
+      const button = form.querySelector("button");
+      button.disabled = true;
+      button.textContent = "جارٍ البحث";
+      message.innerHTML = '<div class="status"><div class="loading"><span class="spinner"></span><span id="loadingText">جارٍ الاتصال بمحرك البحث...</span></div></div>';
+
+      const slowNotice = setTimeout(function() {
+        const loadingText = document.getElementById("loadingText");
+        if (loadingText) {
+          loadingText.textContent = "ما زلنا نحاول الاتصال، قد يستغرق تشغيل الخادم المجاني لحظات إضافية...";
+        }
+      }, 5000);
+
+      try {
+        const response = await fetch(API_BASE + "/search", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ query })
+        });
+        if (!response.ok) throw new Error("HTTP " + response.status);
+
+        const data = await response.json();
+        message.replaceChildren();
+
+        const summary = document.createElement("p");
+        summary.className = "summary";
+        summary.textContent = "عدد النتائج: " + data.total + " — نتائج الفهرس التجريبي";
+        message.appendChild(summary);
+
+        if (!data.results || data.results.length === 0) {
+          const empty = document.createElement("div");
+          empty.className = "status";
+          empty.textContent = "لم نعثر على نتائج مطابقة في الفهرس التجريبي الحالي.";
+          message.appendChild(empty);
+        } else {
+          data.results.forEach(function(item) {
+            const card = document.createElement("article");
+            card.className = "result";
+            const link = document.createElement("a");
+            link.href = item.url;
+            link.target = "_blank";
+            link.rel = "noopener noreferrer";
+            link.textContent = item.title;
+            const description = document.createElement("p");
+            description.textContent = item.description;
+            const url = document.createElement("small");
+            url.className = "url";
+            url.textContent = item.url;
+            card.append(link, description, url);
+            message.appendChild(card);
+          });
+        }
+      } catch (error) {
+        const failure = document.createElement("div");
+        failure.className = "status";
+        failure.textContent = "تعذر الاتصال بمحرك البحث حالياً. تحقق من اتصالك وحاول مرة أخرى.";
+        message.replaceChildren(failure);
+      } finally {
+        clearTimeout(slowNotice);
+        button.disabled = false;
+        button.textContent = "ابحث الآن";
+      }
+    });
+  </script>
+</body>
+</html>
