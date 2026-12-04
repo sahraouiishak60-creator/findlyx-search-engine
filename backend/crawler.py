@@ -1,4 +1,3 @@
-
 import ipaddress
 import logging
 import socket
@@ -12,31 +11,51 @@ from html.parser import HTMLParser
 logger = logging.getLogger("findlyx.crawler")
 
 USER_AGENT = "FINDLYXBot/1.0 (+https://findlyx.onrender.com)"
+
 TIMEOUT = 10
 MAX_BYTES = 1_000_000
 MAX_PAGES = 10
 MAX_LINKS = 30
+MAX_SEEDS = 10
 DEFAULT_DELAY = 2.0
+MAX_DELAY = 30.0
 
 
 def validate_url(url):
-    """Allow public HTTP/HTTPS URLs only."""
+    """Allow only public HTTP/HTTPS URLs on standard web ports."""
     try:
-        parsed = urllib.parse.urlparse(url)
+        parsed = urllib.parse.urlsplit(url)
 
         if parsed.scheme not in ("http", "https"):
             return False
 
-        if not parsed.hostname or parsed.username or parsed.password:
+        if not parsed.hostname:
+            return False
+
+        if parsed.username or parsed.password:
             return False
 
         host = parsed.hostname.lower()
 
+        if "%" in host:
+            return False
+
         if host == "localhost" or host.endswith(".localhost"):
             return False
 
+        port = parsed.port
+        if port is not None and port not in (80, 443):
+            return False
+
+        if parsed.scheme == "http" and port not in (None, 80):
+            return False
+
+        if parsed.scheme == "https" and port not in (None, 443):
+            return False
+
         addresses = socket.getaddrinfo(
-            host, parsed.port or (443 if parsed.scheme == "https" else 80),
+            host,
+            port or (443 if parsed.scheme == "https" else 80),
             type=socket.SOCK_STREAM
         )
 
@@ -50,6 +69,8 @@ def validate_url(url):
 
         return True
 
+    except (ValueError, OSError, socket.gaierror):
+        return False
     except Exception:
         return False
 
@@ -57,14 +78,20 @@ def validate_url(url):
 class SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         if not validate_url(newurl):
-            raise urllib.error.URLError("Redirect to a non-public address blocked")
-        return super().redirect_request(req, fp, code, msg, headers, newurl)
+            raise urllib.error.URLError(
+                "Redirect to a non-public address blocked"
+            )
+
+        return super().redirect_request(
+            req, fp, code, msg, headers, newurl
+        )
 
 
 OPENER = urllib.request.build_opener(SafeRedirectHandler)
 
 
 def fetch(url):
+    """Fetch an HTML page with size and URL restrictions."""
     if not validate_url(url):
         raise ValueError("URL is not a permitted public address")
 
@@ -88,6 +115,34 @@ def fetch(url):
             raise ValueError("Page exceeds the size limit")
 
         return data, response.status, response.geturl()
+
+
+def fetch_robots(robots_url):
+    """Fetch robots.txt as plain text, not as HTML."""
+    if not validate_url(robots_url):
+        raise ValueError("Robots URL is not permitted")
+
+    request = urllib.request.Request(
+        robots_url,
+        headers={
+            "User-Agent": USER_AGENT,
+            "Accept": "text/plain,*/*"
+        }
+    )
+
+    try:
+        with OPENER.open(request, timeout=TIMEOUT) as response:
+            data = response.read(MAX_BYTES + 1)
+
+            if len(data) > MAX_BYTES:
+                raise ValueError("robots.txt exceeds the size limit")
+
+            return data, response.status, response.geturl()
+
+    except urllib.error.HTTPError as exc:
+        if exc.code in (401, 403, 404):
+            return None, exc.code, robots_url
+        raise
 
 
 class PageParser(HTMLParser):
@@ -132,37 +187,75 @@ class PageParser(HTMLParser):
 
 
 def get_robots(url):
-    parsed = urllib.parse.urlparse(url)
-    robots_url = f"{parsed.scheme}://{parsed.netloc}/robots.txt"
+    """Return robots rules and a safe crawl delay."""
+    parsed = urllib.parse.urlsplit(url)
+
+    robots_url = urllib.parse.urlunsplit((
+        parsed.scheme,
+        parsed.netloc,
+        "/robots.txt",
+        "",
+        ""
+    ))
 
     parser = urllib.robotparser.RobotFileParser()
     parser.set_url(robots_url)
 
     try:
-        data, status, _ = fetch(robots_url)
+        data, status, final_url = fetch_robots(robots_url)
 
         if status in (401, 403):
             return None, DEFAULT_DELAY
 
-        if data is None:
+        if status == 404:
+            parser.parse([])
             return parser, DEFAULT_DELAY
 
-        parser.parse(data.decode("utf-8", errors="replace").splitlines())
+        if status != 200 or data is None:
+            return None, DEFAULT_DELAY
+
+        original = urllib.parse.urlsplit(robots_url)
+        final = urllib.parse.urlsplit(final_url)
+
+        if (
+            original.scheme.lower() != final.scheme.lower()
+            or original.netloc.lower() != final.netloc.lower()
+        ):
+            return None, DEFAULT_DELAY
+
+        lines = data.decode(
+            "utf-8", errors="replace"
+        ).splitlines()
+
+        parser.parse(lines)
 
         delay = parser.crawl_delay("FINDLYXBot")
+
         if delay is None:
             delay = parser.crawl_delay("*")
 
-        delay = max(DEFAULT_DELAY, float(delay or DEFAULT_DELAY))
-        return parser, min(delay, 30.0)
+        try:
+            delay = float(delay or DEFAULT_DELAY)
+        except (TypeError, ValueError):
+            delay = DEFAULT_DELAY
 
-    except Exception:
-        # If robots.txt cannot be checked, do not crawl this host.
+        delay = max(DEFAULT_DELAY, min(delay, MAX_DELAY))
+
+        return parser, delay
+
+    except Exception as exc:
+        logger.warning(
+            "Could not verify robots.txt for %s: %s",
+            url,
+            exc
+        )
         return None, DEFAULT_DELAY
 
 
 def crawl(seed_urls):
-    queue = list(dict.fromkeys(seed_urls))
+    """Crawl a small number of pages while respecting robots.txt."""
+    queue = list(dict.fromkeys(seed_urls))[:MAX_SEEDS]
+
     visited = set()
     robots_cache = {}
     last_request = {}
@@ -179,13 +272,17 @@ def crawl(seed_urls):
         if not validate_url(url):
             continue
 
-        parsed_url = urllib.parse.urlparse(url)
-        host = parsed_url.netloc.lower()
+        parsed_url = urllib.parse.urlsplit(url)
+        origin = (
+            parsed_url.scheme.lower()
+            + "://"
+            + parsed_url.netloc.lower()
+        )
 
-        if host not in robots_cache:
-            robots_cache[host] = get_robots(url)
+        if origin not in robots_cache:
+            robots_cache[origin] = get_robots(url)
 
-        robots, delay = robots_cache[host]
+        robots, delay = robots_cache[origin]
 
         if robots is None:
             continue
@@ -193,24 +290,34 @@ def crawl(seed_urls):
         if not robots.can_fetch("FINDLYXBot", url):
             continue
 
-        wait = delay - (time.time() - last_request.get(host, 0))
+        wait = delay - (
+            time.monotonic() - last_request.get(origin, 0)
+        )
+
         if wait > 0:
             time.sleep(wait)
 
+        last_request[origin] = time.monotonic()
+
         try:
             data, status, final_url = fetch(url)
-            last_request[host] = time.time()
 
             if data is None or status != 200:
                 continue
 
-            final_host = urllib.parse.urlparse(final_url).netloc.lower()
+            final_parts = urllib.parse.urlsplit(final_url)
+            final_origin = (
+                final_parts.scheme.lower()
+                + "://"
+                + final_parts.netloc.lower()
+            )
 
-            if final_host != host:
+            if final_origin != origin:
                 continue
 
             parser = PageParser()
             parser.feed(data.decode("utf-8", errors="replace"))
+            parser.close()
 
             title = " ".join(parser.title).strip() or final_url
             content = " ".join(parser.text).strip()
@@ -222,24 +329,37 @@ def crawl(seed_urls):
                 "title": title[:500],
                 "url": final_url,
                 "content": content[:50000],
-                "domain": final_host,
+                "domain": final_parts.netloc.lower(),
                 "http_status": status
             })
 
             for link in parser.links[:MAX_LINKS]:
                 absolute = urllib.parse.urljoin(final_url, link)
                 absolute = urllib.parse.urldefrag(absolute)[0]
-                link_parts = urllib.parse.urlparse(absolute)
+
+                if not validate_url(absolute):
+                    continue
+
+                link_parts = urllib.parse.urlsplit(absolute)
+
+                link_origin = (
+                    link_parts.scheme.lower()
+                    + "://"
+                    + link_parts.netloc.lower()
+                )
 
                 if (
-                    link_parts.netloc.lower() == final_host
-                    and link_parts.scheme in ("http", "https")
+                    link_origin == origin
                     and absolute not in visited
                     and absolute not in queue
                 ):
                     queue.append(absolute)
 
         except Exception as exc:
-            logger.warning("Could not crawl %s: %s", url, exc)
+            logger.warning(
+                "Could not crawl %s: %s",
+                url,
+                exc
+            )
 
     return documents
