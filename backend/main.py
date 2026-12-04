@@ -1,18 +1,26 @@
 
 import os
 import logging
+import secrets
+import threading
 from contextlib import asynccontextmanager
+from typing import Optional
 
 import psycopg
 from psycopg.rows import dict_row
-from fastapi import FastAPI
+from fastapi import FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
+
+from crawler import crawl
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("findlyx")
 
 DATABASE_URL = os.getenv("DATABASE_URL")
+CRAWLER_API_KEY = os.getenv("CRAWLER_API_KEY")
+
+crawl_lock = threading.Lock()
 
 
 def get_connection():
@@ -91,12 +99,7 @@ async def lifespan(app):
 app = FastAPI(
     title="FINDLYX Search API",
     description="The community search engine API",
-    version="0.2.0",
-    telemetry={
-        "tracing": False,
-        "metrics": False,
-        "logs": False
-    },
+    version="0.3.0",
     lifespan=lifespan
 )
 
@@ -113,12 +116,17 @@ class SearchRequest(BaseModel):
     query: str
 
 
+class CrawlRequest(BaseModel):
+    seed_urls: list[str]
+
+
 @app.get("/")
 def home():
     return {
         "name": "FINDLYX Search API",
-        "version": "0.2.0",
-        "database_configured": bool(DATABASE_URL)
+        "version": "0.3.0",
+        "database_configured": bool(DATABASE_URL),
+        "crawler_configured": bool(CRAWLER_API_KEY)
     }
 
 
@@ -132,8 +140,8 @@ def health():
             "status": "healthy",
             "database": "connected"
         }
-    except Exception as exc:
-        logger.error("Health check failed: %s", exc)
+    except Exception:
+        logger.exception("Health check failed")
 
         return {
             "status": "degraded",
@@ -150,9 +158,13 @@ def stats():
             ).fetchone()
 
         return {"indexed_documents": result["total"]}
-    except Exception as exc:
+
+    except Exception:
         logger.exception("Stats request failed")
-        return {"error": "Database unavailable"}
+        raise HTTPException(
+            status_code=503,
+            detail="Database unavailable"
+        )
 
 
 @app.post("/search")
@@ -160,7 +172,7 @@ def search(request: SearchRequest):
     query = request.query.strip()
 
     if not query:
-        return {"query": query, "results": []}
+        return {"query": query, "total": 0, "results": []}
 
     try:
         with get_connection() as conn:
@@ -191,8 +203,88 @@ def search(request: SearchRequest):
 
     except Exception:
         logger.exception("Search request failed")
+        raise HTTPException(
+            status_code=503,
+            detail="Search service temporarily unavailable"
+        )
+
+
+@app.post("/admin/crawl")
+def run_crawler(
+    request: CrawlRequest,
+    crawler_key: Optional[str] = Header(
+        default=None,
+        alias="X-Crawler-Key"
+    )
+):
+    if not CRAWLER_API_KEY:
+        raise HTTPException(
+            status_code=503,
+            detail="Crawler key is not configured"
+        )
+
+    if not crawler_key or not secrets.compare_digest(
+        crawler_key,
+        CRAWLER_API_KEY
+    ):
+        raise HTTPException(
+            status_code=401,
+            detail="Unauthorized"
+        )
+
+    if not 1 <= len(request.seed_urls) <= 10:
+        raise HTTPException(
+            status_code=400,
+            detail="Provide between 1 and 10 seed URLs"
+        )
+
+    if not crawl_lock.acquire(blocking=False):
+        raise HTTPException(
+            status_code=409,
+            detail="A crawl is already running"
+        )
+
+    try:
+        documents = crawl(request.seed_urls)
+
+        saved = 0
+
+        with get_connection() as conn:
+            for document in documents:
+                conn.execute("""
+                    INSERT INTO web_documents (title, url, content)
+                    VALUES (%s, %s, %s)
+                    ON CONFLICT (url)
+                    DO UPDATE SET
+                        title = EXCLUDED.title,
+                        content = EXCLUDED.content
+                """, (
+                    document["title"],
+                    document["url"],
+                    document["content"]
+                ))
+
+                saved += 1
+
+            conn.commit()
+
+        logger.info(
+            "Crawler finished: %s documents saved",
+            saved
+        )
+
         return {
-            "query": query,
-            "results": [],
-            "error": "Search service temporarily unavailable"
+            "status": "completed",
+            "discovered": len(documents),
+            "saved_or_updated": saved
         }
+
+    except Exception:
+        logger.exception("Crawler failed")
+        raise HTTPException(
+            status_code=500,
+            detail="Crawler operation failed"
+        )
+
+    finally:
+        crawl_lock.release()
