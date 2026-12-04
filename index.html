@@ -1,0 +1,148 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="FINDLYX - اكتشف الويب بطريقتك">
+  <title>FINDLYX - محرك البحث</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #f8fafc;
+      color: #172033;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      padding: 22px 7%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .brand {
+      font-size: 25px;
+      font-weight: bold;
+      color: #2563eb;
+      letter-spacing: 1px;
+    }
+    header a {
+      color: #475569;
+      text-decoration: none;
+      font-size: 14px;
+    }
+    main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 35px 20px 100px;
+    }
+    h1 {
+      font-size: clamp(42px, 10vw, 66px);
+      margin: 0 0 12px;
+      letter-spacing: 2px;
+      color: #2563eb;
+    }
+    .tagline {
+      color: #64748b;
+      margin-bottom: 35px;
+      font-size: 16px;
+      text-align: center;
+    }
+    .search-box {
+      width: min(650px, 100%);
+      display: flex;
+      background: white;
+      border: 1px solid #dbe2ea;
+      border-radius: 50px;
+      padding: 7px;
+      box-shadow: 0 8px 30px #0f172a0c;
+    }
+    input {
+      flex: 1;
+      min-width: 0;
+      border: 0;
+      outline: 0;
+      padding: 12px 18px;
+      font-size: 16px;
+      background: transparent;
+    }
+    button {
+      border: 0;
+      border-radius: 40px;
+      padding: 13px 24px;
+      background: #2563eb;
+      color: white;
+      font-size: 15px;
+      cursor: pointer;
+    }
+    button:hover { background: #1d4ed8; }
+    #message {
+      margin-top: 25px;
+      color: #64748b;
+      text-align: center;
+      line-height: 1.8;
+    }
+    footer {
+      text-align: center;
+      padding: 22px;
+      color: #94a3b8;
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">FINDLYX</div>
+    <a href="https://github.com/sahraouiishak60-creator/findlyx-search-engine">
+      مشروع المجتمع
+    </a>
+  </header>
+
+  <main>
+    <h1>FINDLYX</h1>
+    <p class="tagline">الويب أوسع. اكتشفه بطريقتك.</p>
+
+    <form class="search-box" id="searchForm">
+      <input
+        id="searchInput"
+        type="search"
+        placeholder="ماذا تريد أن تكتشف؟"
+        aria-label="اكتب كلمات البحث"
+        required
+      >
+      <button type="submit">ابحث</button>
+    </form>
+
+    <div id="message">
+      مرحبًا بك في FINDLYX.<br>
+      نحن نبني تجربة بحث حرة ومفتوحة للجميع.
+    </div>
+  </main>
+
+  <footer>
+    FINDLYX © 2026 — مشروع مجتمعي
+  </footer>
+
+  <script>
+    const form = document.getElementById("searchForm");
+    const input = document.getElementById("searchInput");
+    const message = document.getElementById("message");
+
+    form.addEventListener("submit", function(event) {
+      event.preventDefault();
+      const query = input.value.trim();
+
+      if (!query) return;
+
+      message.textContent =
+        "واجهة البحث جاهزة. محرك الفهرسة والنتائج الحقيقية سيُربطان في المرحلة التالية.";
+    });
+  </script>
+</body>
+</html>
