@@ -165,7 +165,7 @@ def search(request: SearchRequest):
     try:
         with get_connection() as conn:
             results = conn.execute("""
-                SELECT id, title, url, content
+                SELECT id, title, url, content AS description
                 FROM web_documents
                 WHERE search_vector @@ plainto_tsquery('english', %s)
                    OR title ILIKE %s
@@ -185,7 +185,7 @@ def search(request: SearchRequest):
 
         return {
             "query": query,
-            "count": len(results),
+            "total": len(results),
             "results": results
         }
 
