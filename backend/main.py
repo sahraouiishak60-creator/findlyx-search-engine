@@ -57,6 +57,22 @@ def initialize_database():
             ON web_documents USING GIN(search_vector)
         """)
 
+        conn.execute("""
+            ALTER TABLE web_documents
+            ADD COLUMN IF NOT EXISTS search_vector_multi TSVECTOR
+            GENERATED ALWAYS AS (
+                to_tsvector(
+                    'simple',
+                    coalesce(title, '') || ' ' || coalesce(content, '')
+                )
+            ) STORED
+        """)
+
+        conn.execute("""
+            CREATE INDEX IF NOT EXISTS web_documents_search_multi_idx
+            ON web_documents USING GIN(search_vector_multi)
+        """)
+
         samples = [
             (
                 "Welcome to FINDLYX",
@@ -99,7 +115,7 @@ async def lifespan(app):
 app = FastAPI(
     title="FINDLYX Search API",
     description="The community search engine API",
-    version="0.3.0",
+    version="0.4.0",
     lifespan=lifespan
 )
 
@@ -124,7 +140,7 @@ class CrawlRequest(BaseModel):
 def home():
     return {
         "name": "FINDLYX Search API",
-        "version": "0.3.0",
+        "version": "0.4.0",
         "database_configured": bool(DATABASE_URL),
         "crawler_configured": bool(CRAWLER_API_KEY)
     }
@@ -175,23 +191,38 @@ def search(request: SearchRequest):
         return {"query": query, "total": 0, "results": []}
 
     try:
+        pattern = f"%{query}%"
+
         with get_connection() as conn:
             results = conn.execute("""
-                SELECT id, title, url, content AS description
+                SELECT
+                    id,
+                    title,
+                    url,
+                    content AS description
                 FROM web_documents
-                WHERE search_vector @@ plainto_tsquery('english', %s)
-                   OR title ILIKE %s
-                   OR content ILIKE %s
-                ORDER BY
+                WHERE
+                    search_vector_multi @@ plainto_tsquery('simple', %s)
+                    OR search_vector @@ plainto_tsquery('english', %s)
+                    OR title ILIKE %s
+                    OR content ILIKE %s
+                ORDER BY GREATEST(
+                    ts_rank(
+                        search_vector_multi,
+                        plainto_tsquery('simple', %s)
+                    ),
                     ts_rank(
                         search_vector,
                         plainto_tsquery('english', %s)
-                    ) DESC
+                    )
+                ) DESC
                 LIMIT 20
             """, (
                 query,
-                f"%{query}%",
-                f"%{query}%",
+                query,
+                pattern,
+                pattern,
+                query,
                 query
             )).fetchall()
 
