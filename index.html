@@ -43,7 +43,7 @@
       padding: 16px 0 0;
     }
 
-    #languageSelect {
+    #languageSelect, .fx-location select {
       background: #102844;
       color: #eaf6ff;
       border: 1px solid rgba(104,173,255,.35);
@@ -80,11 +80,7 @@
       box-shadow: 0 22px 70px rgba(0,0,0,.24);
     }
 
-    header > * {
-      position: relative;
-      z-index: 1;
-    }
-
+    header > * { position: relative; z-index: 1; }
     .logo { display: none; }
 
     h1 {
@@ -277,6 +273,132 @@
       line-height: 1.7;
     }
 
+    /* FINDLYX CONTENT PORTAL */
+
+    .fx-portal {
+      margin: 55px auto 0;
+      text-align: right;
+    }
+
+    .fx-portal-heading {
+      margin-bottom: 22px;
+    }
+
+    .fx-portal-heading h2 {
+      color: #e8f6ff;
+      font-size: clamp(23px, 4vw, 30px);
+      margin: 0 0 10px;
+    }
+
+    .fx-portal-heading p {
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.8;
+      margin: 0;
+    }
+
+    .fx-location {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 17px;
+      margin: 20px 0 25px;
+      border: 1px solid var(--line);
+      border-radius: 15px;
+      background: rgba(14,33,57,.62);
+    }
+
+    .fx-location label {
+      color: #d9edff;
+      font-size: 14px;
+      font-weight: bold;
+    }
+
+    .fx-location small {
+      display: block;
+      color: var(--muted);
+      margin-top: 5px;
+      font-weight: normal;
+    }
+
+    .fx-categories {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 13px;
+    }
+
+    .fx-category {
+      display: block;
+      min-height: 112px;
+      padding: 18px 13px;
+      text-decoration: none;
+      text-align: right;
+      color: #f1f7ff;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: linear-gradient(145deg,rgba(19,48,79,.88),rgba(10,27,49,.82));
+      transition: transform .2s, border-color .2s;
+    }
+
+    .fx-category:hover {
+      transform: translateY(-3px);
+      border-color: rgba(72,217,245,.55);
+    }
+
+    .fx-category .fx-icon {
+      display: block;
+      font-size: 25px;
+      margin-bottom: 10px;
+    }
+
+    .fx-category strong {
+      display: block;
+      font-size: 15px;
+      margin-bottom: 5px;
+    }
+
+    .fx-category span:last-child {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.6;
+    }
+
+    .fx-content-section {
+      margin-top: 35px;
+      scroll-margin-top: 20px;
+    }
+
+    .fx-content-section h3 {
+      color: #dff5ff;
+      font-size: 19px;
+      margin: 0 0 13px;
+    }
+
+    .fx-placeholder {
+      padding: 19px;
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      background: rgba(14,33,57,.45);
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.9;
+    }
+
+    .fx-placeholder strong {
+      color: #d9edff;
+      display: block;
+      margin-bottom: 5px;
+    }
+
+    .fx-note {
+      color: #718ba9;
+      font-size: 11px;
+      line-height: 1.8;
+      margin-top: 20px;
+    }
+
     footer {
       color: #6f87a5;
       font-size: 12px;
@@ -294,37 +416,63 @@
 
     @media (max-width: 520px) {
       .page { width: min(100% - 24px,900px); }
+
       header {
         min-height: 430px;
         padding: 58px 18px 54px;
         background-position: center center;
       }
+
       h1 {
         font-size: clamp(36px,11vw,48px);
         letter-spacing: 2px;
       }
+
       .english {
         font-size: 12px;
         letter-spacing: 1px;
       }
+
       .tagline {
         font-size: 18px;
         margin-top: 20px;
       }
+
       .intro { font-size: 13px; }
+
       .search-panel {
         flex-direction: column;
         padding: 8px;
         border-radius: 15px;
       }
+
       input { padding: 13px 12px; }
       button { min-height: 48px; }
+
       .features {
         grid-template-columns: 1fr;
         gap: 9px;
         margin-top: 35px;
       }
+
       .feature { padding: 14px; }
+
+      .fx-categories {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 9px;
+      }
+
+      .fx-category {
+        min-height: 105px;
+        padding: 14px 11px;
+      }
+
+      .fx-location {
+        align-items: stretch;
+        flex-direction: column;
+      }
+
+      .fx-location select { width: 100%; }
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -366,6 +514,7 @@
     </header>
 
     <main>
+      <!-- SEARCH ENGINE -->
       <form class="search-panel" id="searchForm">
         <input
           id="searchInput"
@@ -390,6 +539,7 @@
         </div>
       </section>
 
+      <!-- ORIGINAL FEATURES -->
       <section class="features" aria-label="FINDLYX features">
         <div class="feature">
           <strong data-i18n="feature1Title">بحث بسيط</strong>
@@ -405,6 +555,190 @@
           <strong data-i18n="feature3Title">اكتشف المزيد</strong>
           <span data-i18n="feature3Text">ابدأ بكلمة، وافتح النتائج ذات الصلة.</span>
         </div>
+      </section>
+
+      <!-- NEW FINDLYX PORTAL -->
+      <section class="fx-portal" id="portal">
+
+        <div class="fx-portal-heading">
+          <h2>اكتشف عالمك مع FINDLYX</h2>
+          <p>
+            أكثر من مجرد محرك بحث. بوابتك لاكتشاف الأخبار والمعرفة
+            والرياضة والتكنولوجيا وما يحدث حولك.
+          </p>
+        </div>
+
+        <div class="fx-location">
+          <div>
+            <label for="fxCitySelect">📍 منطقتك</label>
+            <small>اختر مدينتك لتخصيص المحتوى المحلي لاحقًا.</small>
+          </div>
+
+          <select id="fxCitySelect">
+            <option value="الجزائر العاصمة">الجزائر العاصمة</option>
+            <option value="وهران">وهران</option>
+            <option value="قسنطينة">قسنطينة</option>
+            <option value="عنابة">عنابة</option>
+            <option value="سطيف">سطيف</option>
+            <option value="تيزي وزو">تيزي وزو</option>
+            <option value="البليدة">البليدة</option>
+            <option value="بجاية">بجاية</option>
+            <option value="تلمسان">تلمسان</option>
+            <option value="مدينة أخرى">مدينة أخرى</option>
+          </select>
+        </div>
+
+        <div class="fx-categories">
+
+          <a class="fx-category" href="#fx-news">
+            <span class="fx-icon">📰</span>
+            <strong>الأخبار</strong>
+            <span>أخبار محلية وعالمية</span>
+          </a>
+
+          <a class="fx-category" href="#fx-weather">
+            <span class="fx-icon">🌤️</span>
+            <strong>الطقس</strong>
+            <span>حالة الطقس في منطقتك</span>
+          </a>
+
+          <a class="fx-category" href="#fx-sports">
+            <span class="fx-icon">⚽</span>
+            <strong>الرياضة</strong>
+            <span>المباريات والنتائج</span>
+          </a>
+
+          <a class="fx-category" href="#fx-events">
+            <span class="fx-icon">🎭</span>
+            <strong>الفعاليات</strong>
+            <span>ما يحدث بالقرب منك</span>
+          </a>
+
+          <a class="fx-category" href="#fx-video">
+            <span class="fx-icon">🎬</span>
+            <strong>الفيديو</strong>
+            <span>محتوى مرئي متنوع</span>
+          </a>
+
+          <a class="fx-category" href="#fx-tech">
+            <span class="fx-icon">💻</span>
+            <strong>التكنولوجيا</strong>
+            <span>تقنية وابتكارات</span>
+          </a>
+
+          <a class="fx-category" href="#fx-knowledge">
+            <span class="fx-icon">📚</span>
+            <strong>المعرفة</strong>
+            <span>مقالات واكتشافات</span>
+          </a>
+
+          <a class="fx-category" href="#fx-trending">
+            <span class="fx-icon">🔥</span>
+            <strong>الأكثر تداولًا</strong>
+            <span>المواضيع الرائجة</span>
+          </a>
+
+          <a class="fx-category" href="#fx-nearby">
+            <span class="fx-icon">📍</span>
+            <strong>بالقرب منك</strong>
+            <span>أماكن وخدمات محلية</span>
+          </a>
+
+        </div>
+
+        <!-- PORTAL CONTENT AREAS -->
+
+        <section class="fx-content-section" id="fx-news">
+          <h3>📰 آخر الأخبار</h3>
+          <div class="fx-placeholder">
+            <strong>الأخبار المحلية والعالمية</strong>
+            ستظهر هنا عناوين الأخبار وملخصاتها وروابط مصادرها
+            من مؤسسات إعلامية حقيقية، بعد ربط مصادر الأخبار.
+            <br>
+            المصادر المخطط لها: الشروق الجزائرية، النهار الجزائرية،
+            الجزيرة، BBC ومصادر أخرى.
+          </div>
+        </section>
+
+        <section class="fx-content-section" id="fx-weather">
+          <h3>🌤️ الطقس</h3>
+          <div class="fx-placeholder">
+            <strong>الطقس في منطقتك</strong>
+            ستظهر هنا درجات الحرارة وحالة الطقس والتوقعات
+            بعد ربط خدمة طقس موثوقة.
+          </div>
+        </section>
+
+        <section class="fx-content-section" id="fx-sports">
+          <h3>⚽ الرياضة</h3>
+          <div class="fx-placeholder">
+            <strong>عالم الرياضة</strong>
+            ستظهر هنا أخبار الفرق والمباريات والنتائج
+            ومواعيد المنافسات بعد ربط مصادر رياضية.
+          </div>
+        </section>
+
+        <section class="fx-content-section" id="fx-events">
+          <h3>🎭 الفعاليات المحلية</h3>
+          <div class="fx-placeholder">
+            <strong>اكتشف ما يحدث في مدينتك</strong>
+            ستظهر هنا الفعاليات الثقافية والمعارض والأنشطة
+            والمناسبات المحلية بعد توفير مصادر مناسبة.
+          </div>
+        </section>
+
+        <section class="fx-content-section" id="fx-video">
+          <h3>🎬 الفيديو</h3>
+          <div class="fx-placeholder">
+            <strong>محتوى مرئي</strong>
+            مساحة لاكتشاف الفيديوهات والمحتوى المرئي من مصادر
+            ومنصات مختلفة، مع روابط للمحتوى الأصلي.
+          </div>
+        </section>
+
+        <section class="fx-content-section" id="fx-tech">
+          <h3>💻 التكنولوجيا</h3>
+          <div class="fx-placeholder">
+            <strong>أحدث أخبار التقنية</strong>
+            ستظهر هنا أخبار الذكاء الاصطناعي والهواتف
+            والبرمجيات والابتكارات والشركات التقنية.
+          </div>
+        </section>
+
+        <section class="fx-content-section" id="fx-knowledge">
+          <h3>📚 المعرفة والاكتشاف</h3>
+          <div class="fx-placeholder">
+            <strong>تعلم واكتشف أشياء جديدة</strong>
+            مقالات تعليمية ومعرفة علمية وتاريخية وثقافية
+            وروابط إلى مصادر مفيدة.
+          </div>
+        </section>
+
+        <section class="fx-content-section" id="fx-trending">
+          <h3>🔥 الأكثر تداولًا</h3>
+          <div class="fx-placeholder">
+            <strong>ما الذي يبحث عنه الناس؟</strong>
+            ستظهر هنا الموضوعات والكلمات الأكثر تداولًا
+            بعد بناء نظام يجمع بيانات الاتجاهات بصورة موثوقة.
+          </div>
+        </section>
+
+        <section class="fx-content-section" id="fx-nearby">
+          <h3>📍 أماكن وخدمات بالقرب منك</h3>
+          <div class="fx-placeholder">
+            <strong>اكتشف الأماكن والخدمات المحلية</strong>
+            ستظهر هنا المطاعم والمتاجر والخدمات والأماكن العامة
+            وفق المدينة التي تختارها.
+            <br>
+            لن يتم طلب موقعك الدقيق دون إذن منفصل منك.
+          </div>
+        </section>
+
+        <p class="fx-note">
+          هذه الأقسام هي الهيكل الأولي للبوابة. لا تعرض بيانات مباشرة
+          أو تحديثات تلقائية حتى يتم ربط مصادرها وخدماتها والتحقق منها.
+        </p>
+
       </section>
     </main>
 
@@ -557,6 +891,7 @@
     const searchButton = form.querySelector("button");
 
     let currentLanguage = "en";
+
     let searchState = {
       type: "welcome",
       data: null
@@ -569,14 +904,13 @@
         return saved;
       }
 
-      const browserLanguages = navigator.languages || [navigator.language || "en"];
+      const browserLanguages =
+        navigator.languages || [navigator.language || "en"];
 
       for (const language of browserLanguages) {
         const code = language.toLowerCase().split("-")[0];
 
-        if (translations[code]) {
-          return code;
-        }
+        if (translations[code]) return code;
       }
 
       return "en";
@@ -609,7 +943,9 @@
       });
 
       input.setAttribute("aria-label", t("placeholder"));
-      languageSelect.setAttribute("aria-label",
+
+      languageSelect.setAttribute(
+        "aria-label",
         language === "ar" ? "اختر اللغة" : "Select language"
       );
 
@@ -665,7 +1001,8 @@
       if (searchState.type === "empty") {
         const summary = document.createElement("p");
         summary.className = "summary";
-        summary.textContent = t("resultCount") + " 0 — " + t("experimental");
+        summary.textContent =
+          t("resultCount") + " 0 — " + t("experimental");
 
         const box = document.createElement("div");
         box.className = "status";
@@ -690,13 +1027,15 @@
           card.className = "result";
 
           const title = document.createElement("a");
-
           let safeUrl = null;
 
           try {
             const parsed = new URL(item.url);
 
-            if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+            if (
+              parsed.protocol === "https:" ||
+              parsed.protocol === "http:"
+            ) {
               safeUrl = parsed.href;
             }
           } catch (_) {}
@@ -709,7 +1048,8 @@
             title.removeAttribute("href");
           }
 
-          title.textContent = item.title || item.url || "Untitled";
+          title.textContent =
+            item.title || item.url || "Untitled";
 
           const description = document.createElement("p");
           description.textContent = item.description || "";
@@ -801,7 +1141,23 @@
       }
     });
 
-    // اكتشاف لغة الزائر عند فتح الموقع
+    // Save and restore the visitor's selected city.
+    const citySelect = document.getElementById("fxCitySelect");
+
+    const savedCity = localStorage.getItem("findlyx-city");
+
+    if (savedCity) {
+      const cityOption = Array.from(citySelect.options)
+        .find(option => option.value === savedCity);
+
+      if (cityOption) citySelect.value = savedCity;
+    }
+
+    citySelect.addEventListener("change", function() {
+      localStorage.setItem("findlyx-city", citySelect.value);
+    });
+
+    // Detect the visitor's language on page load.
     applyLanguage(detectLanguage());
   </script>
 </body>
