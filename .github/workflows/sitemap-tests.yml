@@ -1,3 +1,4 @@
+
 name: Sitemap isolated tests
 
 on:
@@ -6,12 +7,6 @@ on:
       - sitemap-test
 
   workflow_dispatch:
-    inputs:
-      run_live_test:
-        description: "Run the isolated live sitemap network test"
-        required: true
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -37,6 +32,6 @@ jobs:
         run: python -m unittest -v test_sitemap.py
 
       - name: Run isolated live sitemap test
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_live_test }}
+        if: ${{ github.event_name == 'workflow_dispatch' }}
         working-directory: backend
         run: python test_sitemap_live.py
