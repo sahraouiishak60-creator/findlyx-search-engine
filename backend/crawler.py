@@ -6,7 +6,8 @@ import ssl
 import time
 import urllib.parse
 import urllib.robotparser
-import xml.etree.ElementTree as ET
+from defusedxml import ElementTree as ET
+from defusedxml.common import DefusedXmlException
 from html.parser import HTMLParser
 
 logger = logging.getLogger("findlyx.crawler")
@@ -519,8 +520,13 @@ def _read_sitemap_locations(data):
     kind is either 'urlset' or 'sitemapindex'.
     """
     try:
-        root = ET.fromstring(data)
-    except ET.ParseError:
+        root = ET.fromstring(
+            data,
+            forbid_dtd=True,
+            forbid_entities=True,
+            forbid_external=True
+        )
+    except (ET.ParseError, DefusedXmlException, ValueError):
         return None, []
 
     kind = _xml_local_name(root.tag)
@@ -550,14 +556,14 @@ def discover_sitemap_urls(
     last_request
 ):
     """
-    Discover same-origin page URLs from a small number of sitemap files.
-    This function never crawls pages; it only returns candidate URLs.
+    Discover same-origin page URLs from a bounded number
+    of sitemap files. This function never crawls pages.
     """
     sitemap_queue = []
     seen_sitemaps = set()
     discovered_pages = []
 
-    candidates = declared_sitemaps[:]
+    candidates = declared_sitemaps[:MAX_SITEMAP_FILES]
 
     if not candidates:
         candidates = [origin + "/sitemap.xml"]
@@ -566,16 +572,22 @@ def discover_sitemap_urls(
         try:
             normalized = _normalize_same_origin(candidate, origin)
 
-            if normalized not in seen_sitemaps:
+            if (
+                normalized not in seen_sitemaps
+                and len(seen_sitemaps) < MAX_SITEMAP_FILES
+            ):
                 seen_sitemaps.add(normalized)
                 sitemap_queue.append(normalized)
 
         except Exception:
             continue
 
-    files_read = 0
+    files_attempted = 0
 
-    while sitemap_queue and files_read < MAX_SITEMAP_FILES:
+    while (
+        sitemap_queue
+        and files_attempted < MAX_SITEMAP_FILES
+    ):
         sitemap_url = sitemap_queue.pop(0)
 
         if not robots.can_fetch(USER_AGENT, sitemap_url):
@@ -589,6 +601,9 @@ def discover_sitemap_urls(
             time.sleep(wait)
 
         last_request[origin] = time.monotonic()
+
+        # Count every network attempt, including failed requests.
+        files_attempted += 1
 
         try:
             data, status, final_url = fetch_sitemap(sitemap_url)
@@ -605,13 +620,12 @@ def discover_sitemap_urls(
             if not kind:
                 continue
 
-            files_read += 1
-
             for location in locations:
                 try:
                     absolute = urllib.parse.urljoin(
                         final_sitemap, location
                     )
+
                     normalized = _normalize_same_origin(
                         absolute, origin
                     )
