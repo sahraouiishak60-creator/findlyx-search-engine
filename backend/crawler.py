@@ -6,6 +6,7 @@ import ssl
 import time
 import urllib.parse
 import urllib.robotparser
+import xml.etree.ElementTree as ET
 from html.parser import HTMLParser
 
 logger = logging.getLogger("findlyx.crawler")
@@ -20,6 +21,10 @@ MAX_SEEDS = 10
 MAX_REDIRECTS = 5
 DEFAULT_DELAY = 2.0
 MAX_DELAY = 30.0
+
+# Sitemap discovery limits
+MAX_SITEMAP_FILES = 3
+MAX_SITEMAP_URLS = 50
 
 SKIP_TAGS = {
     "script", "style", "noscript", "svg",
@@ -162,7 +167,7 @@ def _normalize_url(url):
         safe="/?%:@!$&'()*+,;=-._~"
     )
 
-    normalized = urllib.parse.urlunsplit((
+    return urllib.parse.urlunsplit((
         parsed.scheme.lower(),
         host,
         path,
@@ -170,6 +175,15 @@ def _normalize_url(url):
         ""
     ))
 
+
+def _normalize_same_origin(url, expected_origin):
+    normalized = _normalize_url(url)
+    parsed, hostname, port = _parse_url(normalized)
+
+    if _origin(parsed, hostname, port) != expected_origin:
+        raise ValueError("Cross-origin URL blocked")
+
+    _resolve_public_addresses(hostname, port)
     return normalized
 
 
@@ -242,7 +256,6 @@ def _request(url, accept):
             )
 
         host_header = f"[{hostname}]" if ":" in hostname else hostname
-
         last_error = None
 
         for family, address in addresses:
@@ -324,7 +337,6 @@ def _request(url, accept):
 
 def fetch(url):
     data, status, final_url, headers = _request(url, "text/html")
-
     content_type = headers.get("content-type", "").lower()
 
     if "text/html" not in content_type or status != 200:
@@ -337,6 +349,26 @@ def fetch_robots(robots_url):
     data, status, final_url, _ = _request(
         robots_url, "text/plain,*/*"
     )
+    return data, status, final_url
+
+
+def fetch_sitemap(sitemap_url):
+    data, status, final_url, headers = _request(
+        sitemap_url,
+        "application/xml,text/xml,application/xhtml+xml,*/*"
+    )
+
+    content_type = headers.get("content-type", "").lower()
+
+    if status != 200:
+        return None, status, final_url
+
+    if not any(
+        value in content_type
+        for value in ("xml", "text/plain", "octet-stream")
+    ):
+        return None, status, final_url
+
     return data, status, final_url
 
 
@@ -421,14 +453,14 @@ def get_robots(url):
         data, status, final_url = fetch_robots(robots_url)
 
         if status in (401, 403):
-            return None, DEFAULT_DELAY
+            return None, DEFAULT_DELAY, []
 
         if status == 404:
             parser.parse([])
-            return parser, DEFAULT_DELAY
+            return parser, DEFAULT_DELAY, []
 
         if status != 200:
-            return None, DEFAULT_DELAY
+            return None, DEFAULT_DELAY, []
 
         original_parsed, original_host, original_port = _parse_url(
             robots_url
@@ -438,7 +470,7 @@ def get_robots(url):
         if _origin(
             original_parsed, original_host, original_port
         ) != _origin(final_parsed, final_host, final_port):
-            return None, DEFAULT_DELAY
+            return None, DEFAULT_DELAY, []
 
         lines = data.decode("utf-8", errors="replace").splitlines()
         parser.parse(lines)
@@ -455,13 +487,162 @@ def get_robots(url):
 
         delay = max(DEFAULT_DELAY, min(delay, MAX_DELAY))
 
-        return parser, delay
+        sitemap_urls = []
+
+        for line in lines:
+            clean_line = line.split("#", 1)[0].strip()
+
+            if ":" not in clean_line:
+                continue
+
+            name, value = clean_line.split(":", 1)
+
+            if name.strip().lower() == "sitemap" and value.strip():
+                sitemap_urls.append(value.strip())
+
+        return parser, delay, sitemap_urls
 
     except Exception as exc:
         logger.warning(
             "Could not verify robots.txt for %s: %s", url, exc
         )
-        return None, DEFAULT_DELAY
+        return None, DEFAULT_DELAY, []
+
+
+def _xml_local_name(tag):
+    return tag.rsplit("}", 1)[-1].lower()
+
+
+def _read_sitemap_locations(data):
+    """
+    Return (kind, locations) for sitemap XML.
+    kind is either 'urlset' or 'sitemapindex'.
+    """
+    try:
+        root = ET.fromstring(data)
+    except ET.ParseError:
+        return None, []
+
+    kind = _xml_local_name(root.tag)
+
+    if kind not in ("urlset", "sitemapindex"):
+        return None, []
+
+    locations = []
+
+    for element in root.iter():
+        if _xml_local_name(element.tag) != "loc":
+            continue
+
+        value = (element.text or "").strip()
+
+        if value and len(locations) < MAX_SITEMAP_URLS:
+            locations.append(value)
+
+    return kind, locations
+
+
+def discover_sitemap_urls(
+    origin,
+    declared_sitemaps,
+    robots,
+    delay,
+    last_request
+):
+    """
+    Discover same-origin page URLs from a small number of sitemap files.
+    This function never crawls pages; it only returns candidate URLs.
+    """
+    sitemap_queue = []
+    seen_sitemaps = set()
+    discovered_pages = []
+
+    candidates = declared_sitemaps[:]
+
+    if not candidates:
+        candidates = [origin + "/sitemap.xml"]
+
+    for candidate in candidates:
+        try:
+            normalized = _normalize_same_origin(candidate, origin)
+
+            if normalized not in seen_sitemaps:
+                seen_sitemaps.add(normalized)
+                sitemap_queue.append(normalized)
+
+        except Exception:
+            continue
+
+    files_read = 0
+
+    while sitemap_queue and files_read < MAX_SITEMAP_FILES:
+        sitemap_url = sitemap_queue.pop(0)
+
+        if not robots.can_fetch(USER_AGENT, sitemap_url):
+            continue
+
+        wait = delay - (
+            time.monotonic() - last_request.get(origin, 0)
+        )
+
+        if wait > 0:
+            time.sleep(wait)
+
+        last_request[origin] = time.monotonic()
+
+        try:
+            data, status, final_url = fetch_sitemap(sitemap_url)
+
+            if data is None or status != 200:
+                continue
+
+            final_sitemap = _normalize_same_origin(
+                final_url, origin
+            )
+
+            kind, locations = _read_sitemap_locations(data)
+
+            if not kind:
+                continue
+
+            files_read += 1
+
+            for location in locations:
+                try:
+                    absolute = urllib.parse.urljoin(
+                        final_sitemap, location
+                    )
+                    normalized = _normalize_same_origin(
+                        absolute, origin
+                    )
+
+                    if kind == "sitemapindex":
+                        if (
+                            normalized not in seen_sitemaps
+                            and len(seen_sitemaps) < MAX_SITEMAP_FILES
+                        ):
+                            seen_sitemaps.add(normalized)
+                            sitemap_queue.append(normalized)
+
+                    elif kind == "urlset":
+                        if (
+                            robots.can_fetch(USER_AGENT, normalized)
+                            and normalized not in discovered_pages
+                            and len(discovered_pages) < MAX_SITEMAP_URLS
+                        ):
+                            discovered_pages.append(normalized)
+
+                except Exception:
+                    continue
+
+        except Exception as exc:
+            logger.warning(
+                "Could not read sitemap %s: %s",
+                sitemap_url,
+                exc
+            )
+
+    return discovered_pages
 
 
 def crawl(seed_urls):
@@ -470,14 +651,17 @@ def crawl(seed_urls):
     for seed in seed_urls[:MAX_SEEDS]:
         try:
             normalized = _normalize_url(seed)
+
             if normalized not in queue:
                 queue.append(normalized)
+
         except Exception:
             continue
 
     visited = set()
     robots_cache = {}
     last_request = {}
+    sitemap_checked = set()
     documents = []
 
     while queue and len(documents) < MAX_PAGES:
@@ -492,6 +676,7 @@ def crawl(seed_urls):
             parsed_url, hostname, port = _parse_url(url)
             origin = _origin(parsed_url, hostname, port)
             _resolve_public_addresses(hostname, port)
+
         except Exception:
             continue
 
@@ -501,12 +686,31 @@ def crawl(seed_urls):
             # robots.txt is also a request to this host.
             last_request[origin] = time.monotonic()
 
-        robots, delay = robots_cache[origin]
+        robots, delay, declared_sitemaps = robots_cache[origin]
 
         if robots is None:
             continue
 
-        if not robots.can_fetch("FINDLYXBot", url):
+        # Discover sitemap URLs once per origin.
+        if origin not in sitemap_checked:
+            sitemap_checked.add(origin)
+
+            sitemap_pages = discover_sitemap_urls(
+                origin,
+                declared_sitemaps,
+                robots,
+                delay,
+                last_request
+            )
+
+            for sitemap_page in sitemap_pages:
+                if (
+                    sitemap_page not in visited
+                    and sitemap_page not in queue
+                ):
+                    queue.append(sitemap_page)
+
+        if not robots.can_fetch(USER_AGENT, url):
             continue
 
         wait = delay - (
@@ -567,7 +771,9 @@ def crawl(seed_urls):
                     if _origin(
                         base_parts, base_host, base_port
                     ) == origin:
-                        _resolve_public_addresses(base_host, base_port)
+                        _resolve_public_addresses(
+                            base_host, base_port
+                        )
                         base_url = candidate_base
 
                 except Exception:
@@ -592,13 +798,20 @@ def crawl(seed_urls):
                     if absolute in visited or absolute in queue:
                         continue
 
-                    _resolve_public_addresses(link_host, link_port)
+                    _resolve_public_addresses(
+                        link_host, link_port
+                    )
+
                     queue.append(absolute)
 
                 except Exception:
                     continue
 
         except Exception as exc:
-            logger.warning("Could not crawl %s: %s", url, exc)
+            logger.warning(
+                "Could not crawl %s: %s",
+                url,
+                exc
+            )
 
     return documents
