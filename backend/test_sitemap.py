@@ -219,6 +219,34 @@ class SitemapTests(unittest.TestCase):
         )
         self.assertEqual(urls, [])
 
+    def test_rejects_xml_doctype(self):
+        xml = b"""<!DOCTYPE urlset [
+            <!ENTITY harmless "blocked">
+        ]>
+        <urlset>
+            <url><loc>&harmless;</loc></url>
+        </urlset>"""
+
+        kind, locations = crawler._read_sitemap_locations(xml)
+
+        self.assertIsNone(kind)
+        self.assertEqual(locations, [])
+
+    def test_rejects_xml_entity_expansion(self):
+        xml = b"""<!DOCTYPE urlset [
+            <!ENTITY a "1234567890">
+            <!ENTITY b "&a;&a;&a;&a;&a;&a;&a;&a;">
+        ]>
+        <urlset>
+            <url><loc>&b;</loc></url>
+        </urlset>"""
+
+        kind, locations = crawler._read_sitemap_locations(xml)
+
+        self.assertIsNone(kind)
+        self.assertEqual(locations, [])
+
 
 if __name__ == "__main__":
     unittest.main()
+    
