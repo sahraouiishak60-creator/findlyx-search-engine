@@ -1,10 +1,11 @@
 
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="en" dir="ltr">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#080b12">
+<meta name="description" content="FINDLYX — Search the web.">
 <title>FINDLYX — Search</title>
 
 <style>
@@ -12,139 +13,227 @@
   color-scheme: dark;
   --bg:#080b12;
   --panel:#111722;
-  --line:#252e3d;
+  --line:#283547;
   --text:#f3f6fb;
   --muted:#8995a8;
   --accent:#78dce8;
 }
-*{box-sizing:border-box}
-body{
+
+* { box-sizing:border-box; }
+
+body {
   margin:0;
   min-height:100vh;
-  background:radial-gradient(ellipse at 50% 20%,#142536 0%,transparent 48%),var(--bg);
+  background:
+    radial-gradient(ellipse at 50% 22%,#142536 0%,transparent 48%),
+    var(--bg);
   color:var(--text);
-  font-family:Arial,sans-serif;
+  font-family:Arial,Helvetica,sans-serif;
 }
-.page{width:min(100% - 28px,900px);margin:auto}
-.top{
+
+.page {
+  width:min(100% - 30px,920px);
+  margin:auto;
+}
+
+.top {
   display:flex;
   justify-content:flex-end;
-  align-items:center;
-  gap:9px;
+  gap:10px;
   padding-top:20px;
 }
-select{
+
+select {
   background:var(--panel);
   color:var(--text);
   border:1px solid var(--line);
-  border-radius:10px;
-  padding:9px 12px;
+  border-radius:12px;
+  padding:10px 12px;
   max-width:48%;
+  outline:none;
 }
-main{
-  min-height:calc(100vh - 100px);
+
+main {
+  min-height:calc(100vh - 90px);
   display:flex;
   flex-direction:column;
   align-items:center;
-  padding:clamp(65px,15vh,145px) 0 50px;
+  padding:clamp(85px,16vh,155px) 0 50px;
 }
-.brand{text-align:center;margin-bottom:35px}
-.brand h1{
+
+.brand {
+  text-align:center;
+  margin-bottom:48px;
+}
+
+.brand h1 {
   direction:ltr;
-  font-size:clamp(43px,10vw,66px);
+  font-size:clamp(48px,11vw,72px);
   letter-spacing:4px;
-  margin:0;
   font-weight:800;
+  margin:0;
 }
-.brand h1 span{color:var(--accent)}
-.brand p{
-  color:var(--muted);
-  font-size:13px;
-  letter-spacing:2px;
-  margin:12px 0 0;
+
+.brand h1 span {
+  color:var(--accent);
 }
-.search{
+
+/* Elegant search field */
+
+.search {
   width:100%;
-  max-width:690px;
+  max-width:720px;
   display:flex;
-  gap:9px;
-  padding:8px;
-  background:var(--panel);
-  border:1px solid var(--line);
-  border-radius:16px;
+  align-items:center;
+  gap:12px;
+  padding:9px 10px 9px 20px;
+  background:rgba(17,23,34,.94);
+  border:1px solid #344153;
+  border-radius:19px;
   box-shadow:0 12px 45px #0005;
+  transition:border-color .2s,box-shadow .2s;
 }
-.search input{
+
+.search:focus-within {
+  border-color:var(--accent);
+  box-shadow:
+    0 0 0 3px color-mix(in srgb,var(--accent) 12%,transparent),
+    0 15px 48px #0006;
+}
+
+.search-icon {
+  flex:0 0 auto;
+  color:var(--muted);
+  display:flex;
+  align-items:center;
+}
+
+.search input {
   flex:1;
   min-width:0;
+  height:48px;
   border:0;
   outline:0;
   background:transparent;
-  color:white;
+  color:var(--text);
   font-size:16px;
-  padding:13px;
+  padding:0 3px;
   direction:auto;
 }
-.search input::placeholder{color:#778397}
-.search button{
-  border:0;
-  border-radius:11px;
+
+.search input::placeholder {
+  color:#778397;
+}
+
+.search button {
+  flex:0 0 auto;
+  min-height:46px;
   padding:0 25px;
+  border:0;
+  border-radius:13px;
   background:var(--accent);
   color:#071218;
   font-size:15px;
-  font-weight:bold;
+  font-weight:700;
   cursor:pointer;
+  transition:filter .2s,transform .2s;
 }
-.search button:disabled{opacity:.6}
-.categories{
+
+.search button:hover {
+  filter:brightness(1.08);
+  transform:translateY(-1px);
+}
+
+.search button:disabled {
+  opacity:.6;
+  cursor:wait;
+  transform:none;
+}
+
+/* Categories */
+
+.categories {
   width:100%;
-  max-width:690px;
+  max-width:720px;
   display:flex;
+  justify-content:center;
   gap:9px;
   overflow-x:auto;
-  padding:19px 1px 12px;
+  padding:20px 1px 12px;
   scrollbar-width:none;
 }
-.categories::-webkit-scrollbar{display:none}
-.category{
+
+.categories::-webkit-scrollbar {
+  display:none;
+}
+
+.category {
   flex:0 0 auto;
   border:1px solid var(--line);
-  background:var(--panel);
+  background:#111722;
   color:#cbd5e2;
-  border-radius:20px;
-  padding:9px 15px;
+  border-radius:22px;
+  padding:10px 15px;
   font-size:13px;
   cursor:pointer;
+  transition:.2s;
 }
-.category:hover,.category:focus{
+
+.category:hover,
+.category:focus-visible {
   border-color:var(--accent);
   color:var(--accent);
 }
-#message{width:100%;max-width:690px;margin-top:28px}
-.status{
+
+/* Results */
+
+#message {
+  width:100%;
+  max-width:720px;
+  margin-top:28px;
+}
+
+.status {
   color:var(--muted);
   text-align:center;
   padding:20px 12px;
   line-height:1.8;
 }
-.summary{color:var(--muted);font-size:13px;margin:0 0 12px}
-.result{
+
+.summary {
+  color:var(--muted);
+  font-size:13px;
+  margin:0 0 12px;
+}
+
+.result {
   background:var(--panel);
   border:1px solid var(--line);
-  border-radius:13px;
-  padding:17px;
-  margin:11px 0;
+  border-radius:14px;
+  padding:18px;
+  margin:12px 0;
+  transition:border-color .2s;
 }
-.result a{
+
+.result:hover {
+  border-color:#526176;
+}
+
+.result a {
   color:var(--accent);
   font-size:17px;
   font-weight:bold;
   text-decoration:none;
   overflow-wrap:anywhere;
 }
-.result p{color:#bdc7d5;line-height:1.7;margin:10px 0}
-.url{
+
+.result p {
+  color:#bdc7d5;
+  line-height:1.7;
+  margin:10px 0;
+}
+
+.url {
   display:block;
   direction:ltr;
   text-align:left;
@@ -152,9 +241,11 @@ main{
   font-size:12px;
   overflow-wrap:anywhere;
 }
-.spinner{
+
+.spinner {
   display:inline-block;
-  width:17px;height:17px;
+  width:18px;
+  height:18px;
   border:2px solid #ffffff30;
   border-top-color:var(--accent);
   border-radius:50%;
@@ -162,27 +253,66 @@ main{
   margin-inline-end:9px;
   animation:spin .8s linear infinite;
 }
-@keyframes spin{to{transform:rotate(360deg)}}
-footer{text-align:center;color:#647084;font-size:11px;padding:25px 0}
-@media(max-width:520px){
-  main{padding-top:90px}
-  .search{flex-direction:column}
-  .search button{min-height:47px}
-  .brand{margin-bottom:28px}
+
+@keyframes spin {
+  to { transform:rotate(360deg); }
 }
-@media(prefers-reduced-motion:reduce){
-  *,*::before,*::after{animation:none!important}
+
+footer {
+  text-align:center;
+  color:#647084;
+  font-size:11px;
+  padding:25px 0;
+}
+
+@media(max-width:560px) {
+  main {
+    padding-top:105px;
+  }
+
+  .brand {
+    margin-bottom:38px;
+  }
+
+  .search {
+    gap:9px;
+    padding:7px 8px 7px 13px;
+    border-radius:16px;
+  }
+
+  .search input {
+    font-size:15px;
+    height:45px;
+  }
+
+  .search button {
+    min-height:43px;
+    padding:0 16px;
+    font-size:14px;
+  }
+
+  .categories {
+    justify-content:flex-start;
+  }
+}
+
+@media(prefers-reduced-motion:reduce) {
+  *,*::before,*::after {
+    animation:none!important;
+    transition:none!important;
+  }
 }
 </style>
 </head>
 
 <body>
 <div class="page">
+
   <div class="top">
     <select id="language" aria-label="Language">
       <option value="auto">Auto</option>
-      <option value="ar">العربية</option>
       <option value="en">English</option>
+      <option value="ar">العربية</option>
       <option value="fr">Français</option>
       <option value="es">Español</option>
       <option value="de">Deutsch</option>
@@ -190,38 +320,47 @@ footer{text-align:center;color:#647084;font-size:11px;padding:25px 0}
     </select>
 
     <select id="themeColor" aria-label="Interface color">
-      <option value="#78dce8">🩵 سماوي</option>
-      <option value="#8b9cff">💙 أزرق</option>
-      <option value="#b68cff">💜 بنفسجي</option>
-      <option value="#65d69a">💚 أخضر</option>
-      <option value="#ffad72">🧡 برتقالي</option>
+      <option value="#78dce8">Cyan</option>
+      <option value="#8b9cff">Blue</option>
+      <option value="#b68cff">Purple</option>
+      <option value="#65d69a">Green</option>
+      <option value="#ffad72">Orange</option>
     </select>
   </div>
 
   <main>
     <div class="brand">
       <h1>FINDL<span>YX</span></h1>
-      <p>SEARCH SMARTER, FIND BETTER</p>
     </div>
 
     <form class="search" id="searchForm">
+      <span class="search-icon" aria-hidden="true">
+        <svg width="22" height="22" viewBox="0 0 24 24"
+          fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round">
+          <circle cx="11" cy="11" r="7"></circle>
+          <path d="m20 20-4-4"></path>
+        </svg>
+      </span>
+
       <input id="searchInput" type="search"
-        placeholder="اكتب ما تريد البحث عنه..."
+        placeholder="Search anything..."
         autocomplete="off" required>
-      <button id="searchButton" type="submit">ابحث</button>
+
+      <button id="searchButton" type="submit">Search</button>
     </form>
 
-    <nav class="categories" id="categories" aria-label="Search categories">
-      <button class="category" data-query="أخبار">📰 الأخبار</button>
-      <button class="category" data-query="الطقس">🌤️ الطقس</button>
-      <button class="category" data-query="رياضة">⚽ الرياضة</button>
-      <button class="category" data-query="تكنولوجيا">💻 التقنية</button>
-      <button class="category" data-query="معرفة وعلوم">📚 المعرفة</button>
-      <button class="category" data-query="فيديو">🎬 الفيديو</button>
+    <nav class="categories" id="categories">
+      <button class="category" data-index="0">News</button>
+      <button class="category" data-index="1">Weather</button>
+      <button class="category" data-index="2">Sports</button>
+      <button class="category" data-index="3">Technology</button>
+      <button class="category" data-index="4">Knowledge</button>
+      <button class="category" data-index="5">Video</button>
     </nav>
 
     <section id="message" aria-live="polite">
-      <div class="status">ابدأ البحث واكتشف ما تريد.</div>
+      <div class="status">Start searching and discover.</div>
     </section>
   </main>
 
@@ -229,236 +368,299 @@ footer{text-align:center;color:#647084;font-size:11px;padding:25px 0}
 </div>
 
 <script>
-const API_BASE="https://findlyx-api.onrender.com";
+const API_BASE = "https://findlyx-api.onrender.com";
 
-const translations={
-ar:{
-placeholder:"اكتب ما تريد البحث عنه...",search:"ابحث",
-welcome:"ابدأ البحث واكتشف ما تريد.",
-loading:"جارٍ الاتصال بمحرك البحث...",
-slow:"الخادم يستغرق وقتاً إضافياً...",
-error:"تعذر الاتصال بمحرك البحث. حاول مرة أخرى.",
-empty:"لم نعثر على نتائج مطابقة.",
-count:"عدد النتائج:",experimental:"نتائج الفهرس الحالي",
-categories:["الأخبار","الطقس","الرياضة","التقنية","المعرفة","الفيديو"]
-},
-en:{
-placeholder:"Search the web...",search:"Search",
-welcome:"Start searching and discover what you need.",
-loading:"Connecting to search...",slow:"The server is taking a little longer...",
-error:"Could not connect. Please try again.",
-empty:"No matching results found.",count:"Results:",
-experimental:"Current index results",
-categories:["News","Weather","Sports","Technology","Knowledge","Video"]
-},
-fr:{
-placeholder:"Rechercher sur le web...",search:"Rechercher",
-welcome:"Commencez votre recherche.",loading:"Connexion au moteur de recherche...",
-slow:"Le serveur prend plus de temps...",error:"Connexion impossible. Réessayez.",
-empty:"Aucun résultat correspondant.",count:"Résultats :",
-experimental:"Résultats de l'index actuel",
-categories:["Actualités","Météo","Sport","Technologie","Savoir","Vidéo"]
-},
-es:{
-placeholder:"Buscar en la web...",search:"Buscar",
-welcome:"Empieza a buscar y descubre.",loading:"Conectando con el buscador...",
-slow:"El servidor está tardando un poco más...",
-error:"No se pudo conectar. Inténtalo de nuevo.",
-empty:"No se encontraron resultados.",count:"Resultados:",
-experimental:"Resultados del índice actual",
-categories:["Noticias","Clima","Deportes","Tecnología","Conocimiento","Vídeo"]
-},
-de:{
-placeholder:"Im Web suchen...",search:"Suchen",
-welcome:"Beginne deine Suche.",loading:"Verbindung zur Suche...",
-slow:"Der Server benötigt etwas länger...",
-error:"Verbindung fehlgeschlagen. Bitte erneut versuchen.",
-empty:"Keine passenden Ergebnisse gefunden.",count:"Ergebnisse:",
-experimental:"Ergebnisse des aktuellen Index",
-categories:["Nachrichten","Wetter","Sport","Technik","Wissen","Video"]
-},
-zh:{
-placeholder:"搜索网络...",search:"搜索",
-welcome:"开始搜索，探索更多内容。",loading:"正在连接搜索引擎...",
-slow:"服务器需要更多时间...",error:"无法连接，请重试。",
-empty:"没有找到匹配结果。",count:"结果数量：",
-experimental:"当前索引结果",
-categories:["新闻","天气","体育","科技","知识","视频"]
-}
+const translations = {
+  en: {
+    placeholder:"Search anything...",
+    search:"Search",
+    welcome:"Start searching and discover.",
+    loading:"Searching the web...",
+    slow:"The server is taking a little longer...",
+    error:"Could not connect. Please try again.",
+    empty:"No matching results found.",
+    count:"Results:",
+    categories:["News","Weather","Sports","Technology","Knowledge","Video"],
+    queries:["latest news","weather forecast","sports","technology","science and knowledge","videos"]
+  },
+  ar: {
+    placeholder:"ابحث عن أي شيء...",
+    search:"بحث",
+    welcome:"ابدأ البحث واكتشف العالم.",
+    loading:"جارٍ البحث...",
+    slow:"الخادم يستغرق وقتاً إضافياً...",
+    error:"تعذر الاتصال. حاول مرة أخرى.",
+    empty:"لم نعثر على نتائج مطابقة.",
+    count:"النتائج:",
+    categories:["الأخبار","الطقس","الرياضة","التقنية","المعرفة","الفيديو"],
+    queries:["أخبار العالم","حالة الطقس","الرياضة","التكنولوجيا","العلوم والمعرفة","فيديو"]
+  },
+  fr: {
+    placeholder:"Rechercher sur le web...",
+    search:"Rechercher",
+    welcome:"Commencez votre recherche.",
+    loading:"Recherche en cours...",
+    slow:"Le serveur prend plus de temps...",
+    error:"Connexion impossible. Réessayez.",
+    empty:"Aucun résultat trouvé.",
+    count:"Résultats :",
+    categories:["Actualités","Météo","Sport","Technologie","Savoir","Vidéo"],
+    queries:["actualités","météo","sport","technologie","science et savoir","vidéo"]
+  },
+  es: {
+    placeholder:"Buscar en la web...",
+    search:"Buscar",
+    welcome:"Empieza a buscar y descubre.",
+    loading:"Buscando...",
+    slow:"El servidor está tardando un poco más...",
+    error:"No se pudo conectar. Inténtalo de nuevo.",
+    empty:"No se encontraron resultados.",
+    count:"Resultados:",
+    categories:["Noticias","Clima","Deportes","Tecnología","Conocimiento","Vídeo"],
+    queries:["noticias","clima","deportes","tecnología","ciencia y conocimiento","vídeos"]
+  },
+  de: {
+    placeholder:"Im Web suchen...",
+    search:"Suchen",
+    welcome:"Beginne deine Suche.",
+    loading:"Suche läuft...",
+    slow:"Der Server benötigt etwas länger...",
+    error:"Verbindung fehlgeschlagen. Bitte erneut versuchen.",
+    empty:"Keine passenden Ergebnisse gefunden.",
+    count:"Ergebnisse:",
+    categories:["Nachrichten","Wetter","Sport","Technik","Wissen","Video"],
+    queries:["Nachrichten","Wetter","Sport","Technologie","Wissenschaft und Wissen","Videos"]
+  },
+  zh: {
+    placeholder:"搜索网络...",
+    search:"搜索",
+    welcome:"开始搜索，探索更多内容。",
+    loading:"正在搜索...",
+    slow:"服务器需要更多时间...",
+    error:"无法连接，请重试。",
+    empty:"没有找到匹配结果。",
+    count:"结果数量：",
+    categories:["新闻","天气","体育","科技","知识","视频"],
+    queries:["新闻","天气","体育","科技","科学与知识","视频"]
+  }
 };
 
-const categoryQueries=["أخبار","الطقس","رياضة","تكنولوجيا","معرفة وعلوم","فيديو"];
-const form=document.getElementById("searchForm");
-const input=document.getElementById("searchInput");
-const button=document.getElementById("searchButton");
-const message=document.getElementById("message");
-const languageSelect=document.getElementById("language");
-const colorSelect=document.getElementById("themeColor");
-const categoryButtons=[...document.querySelectorAll(".category")];
+const form = document.getElementById("searchForm");
+const input = document.getElementById("searchInput");
+const button = document.getElementById("searchButton");
+const message = document.getElementById("message");
+const languageSelect = document.getElementById("language");
+const colorSelect = document.getElementById("themeColor");
+const categoryButtons = [...document.querySelectorAll(".category")];
 
-let currentLanguage="ar";
-let searchState={type:"welcome",data:null};
+let currentLanguage = "en";
+let searchState = {type:"welcome",data:null};
 
-function detectLanguage(){
-const langs=navigator.languages||[navigator.language||"en"];
-for(const lang of langs){
-const code=lang.toLowerCase().split("-")[0];
-if(translations[code])return code;
-}
-return "en";
-}
+function detectLanguage() {
+  const languages = navigator.languages || [navigator.language || "en"];
 
-function t(key){
-return translations[currentLanguage][key]||translations.en[key]||key;
+  for (const language of languages) {
+    const code = language.toLowerCase().split("-")[0];
+    if (translations[code]) return code;
+  }
+
+  return "en";
 }
 
-function applyColor(color){
-const allowed=["#78dce8","#8b9cff","#b68cff","#65d69a","#ffad72"];
-const selected=allowed.includes(color)?color:"#78dce8";
-document.documentElement.style.setProperty("--accent",selected);
-colorSelect.value=selected;
-localStorage.setItem("findlyx-color",selected);
+function t(key) {
+  return translations[currentLanguage][key] || translations.en[key];
 }
 
-function applyLanguage(choice){
-const language=choice==="auto"?detectLanguage():choice;
-currentLanguage=translations[language]?language:"en";
-document.documentElement.lang=currentLanguage;
-document.documentElement.dir=currentLanguage==="ar"?"rtl":"ltr";
-input.placeholder=t("placeholder");
-button.textContent=t("search");
-categoryButtons.forEach((item,index)=>{
-item.textContent=["📰 ","🌤️ ","⚽ ","💻 ","📚 ","🎬 "][index]+t("categories")[index];
+function applyColor(color) {
+  const allowed = [
+    "#78dce8","#8b9cff","#b68cff","#65d69a","#ffad72"
+  ];
+
+  const selected = allowed.includes(color) ? color : "#78dce8";
+
+  document.documentElement.style.setProperty("--accent",selected);
+  colorSelect.value = selected;
+
+  localStorage.setItem("findlyx-color",selected);
+}
+
+function applyLanguage(choice) {
+  currentLanguage = choice === "auto" ? detectLanguage() : choice;
+
+  if (!translations[currentLanguage]) currentLanguage = "en";
+
+  document.documentElement.lang = currentLanguage;
+  document.documentElement.dir = currentLanguage === "ar" ? "rtl" : "ltr";
+
+  input.placeholder = t("placeholder");
+  button.textContent = t("search");
+
+  categoryButtons.forEach((item,index) => {
+    item.textContent = t("categories")[index];
+  });
+
+  renderMessage();
+}
+
+function renderMessage() {
+  message.replaceChildren();
+
+  if (searchState.type === "welcome") {
+    const box = document.createElement("div");
+    box.className = "status";
+    box.textContent = t("welcome");
+    message.appendChild(box);
+    return;
+  }
+
+  if (searchState.type === "loading") {
+    const box = document.createElement("div");
+    box.className = "status";
+
+    const spinner = document.createElement("span");
+    spinner.className = "spinner";
+
+    box.append(
+      spinner,
+      document.createTextNode(
+        searchState.data?.slow ? t("slow") : t("loading")
+      )
+    );
+
+    message.appendChild(box);
+    return;
+  }
+
+  if (searchState.type === "error" || searchState.type === "empty") {
+    const box = document.createElement("div");
+    box.className = "status";
+    box.textContent = searchState.type === "error" ? t("error") : t("empty");
+    message.appendChild(box);
+    return;
+  }
+
+  if (searchState.type === "results") {
+    const data = searchState.data;
+
+    const summary = document.createElement("p");
+    summary.className = "summary";
+    summary.textContent = t("count") + " " + (data.total ?? data.results.length);
+    message.appendChild(summary);
+
+    data.results.forEach(item => {
+      const card = document.createElement("article");
+      card.className = "result";
+
+      const title = document.createElement("a");
+      let safeUrl = null;
+
+      try {
+        const parsed = new URL(item.url);
+        if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+          safeUrl = parsed.href;
+        }
+      } catch (_) {}
+
+      if (safeUrl) {
+        title.href = safeUrl;
+        title.target = "_blank";
+        title.rel = "noopener noreferrer";
+      }
+
+      title.textContent = item.title || item.url || "Untitled";
+
+      const description = document.createElement("p");
+      description.textContent = item.description || "";
+
+      const url = document.createElement("small");
+      url.className = "url";
+      url.textContent = item.url || "";
+
+      card.append(title,description,url);
+      message.appendChild(card);
+    });
+  }
+}
+
+async function runSearch(query) {
+  if (!query.trim()) return;
+
+  button.disabled = true;
+  searchState = {type:"loading",data:{slow:false}};
+  renderMessage();
+
+  const slowNotice = setTimeout(() => {
+    if (searchState.type === "loading") {
+      searchState.data.slow = true;
+      renderMessage();
+    }
+  },5000);
+
+  try {
+    const response = await fetch(API_BASE + "/search",{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({query})
+    });
+
+    if (!response.ok) throw new Error("HTTP " + response.status);
+
+    const data = await response.json();
+
+    if (!Array.isArray(data.results)) {
+      throw new Error("Invalid search response");
+    }
+
+    searchState = {
+      type:data.results.length ? "results" : "empty",
+      data
+    };
+
+  } catch (error) {
+    console.error("FINDLYX search error:",error);
+    searchState = {type:"error",data:null};
+
+  } finally {
+    clearTimeout(slowNotice);
+    button.disabled = false;
+    button.textContent = t("search");
+    renderMessage();
+  }
+}
+
+form.addEventListener("submit",event => {
+  event.preventDefault();
+  runSearch(input.value.trim());
 });
-renderMessage();
-}
 
-function renderMessage(){
-message.replaceChildren();
-
-if(searchState.type==="welcome"){
-const box=document.createElement("div");
-box.className="status";
-box.textContent=t("welcome");
-message.appendChild(box);
-return;
-}
-
-if(searchState.type==="loading"){
-const box=document.createElement("div");
-box.className="status";
-const spinner=document.createElement("span");
-spinner.className="spinner";
-box.append(spinner,document.createTextNode(searchState.data?.slow?t("slow"):t("loading")));
-message.appendChild(box);
-return;
-}
-
-if(searchState.type==="error"||searchState.type==="empty"){
-const box=document.createElement("div");
-box.className="status";
-box.textContent=searchState.type==="error"?t("error"):t("empty");
-message.appendChild(box);
-return;
-}
-
-if(searchState.type==="results"){
-const data=searchState.data;
-const summary=document.createElement("p");
-summary.className="summary";
-summary.textContent=t("count")+" "+data.total+" — "+t("experimental");
-message.appendChild(summary);
-
-data.results.forEach(item=>{
-const card=document.createElement("article");
-card.className="result";
-const title=document.createElement("a");
-let safeUrl=null;
-
-try{
-const parsed=new URL(item.url);
-if(parsed.protocol==="https:"||parsed.protocol==="http:")safeUrl=parsed.href;
-}catch(_){}
-
-if(safeUrl){
-title.href=safeUrl;
-title.target="_blank";
-title.rel="noopener noreferrer";
-}
-title.textContent=item.title||item.url||"Untitled";
-
-const description=document.createElement("p");
-description.textContent=item.description||"";
-const url=document.createElement("small");
-url.className="url";
-url.textContent=item.url||"";
-card.append(title,description,url);
-message.appendChild(card);
-});
-}
-}
-
-async function runSearch(query){
-if(!query.trim())return;
-button.disabled=true;
-searchState={type:"loading",data:{slow:false}};
-renderMessage();
-
-const slowNotice=setTimeout(()=>{
-if(searchState.type==="loading"){
-searchState.data.slow=true;
-renderMessage();
-}
-},5000);
-
-try{
-const response=await fetch(API_BASE+"/search",{
-method:"POST",
-headers:{"Content-Type":"application/json"},
-body:JSON.stringify({query})
-});
-if(!response.ok)throw new Error("HTTP "+response.status);
-const data=await response.json();
-if(!Array.isArray(data.results))throw new Error("Invalid response");
-
-searchState={type:data.results.length?"results":"empty",data};
-}catch(error){
-searchState={type:"error",data:null};
-}finally{
-clearTimeout(slowNotice);
-button.disabled=false;
-button.textContent=t("search");
-renderMessage();
-}
-}
-
-form.addEventListener("submit",event=>{
-event.preventDefault();
-runSearch(input.value.trim());
+categoryButtons.forEach((item,index) => {
+  item.addEventListener("click",() => {
+    input.value = t("queries")[index];
+    runSearch(input.value);
+  });
 });
 
-categoryButtons.forEach((item,index)=>{
-item.addEventListener("click",()=>{
-input.value=categoryQueries[index];
-runSearch(input.value);
-});
+languageSelect.addEventListener("change",() => {
+  const choice = languageSelect.value;
+
+  if (choice === "auto") {
+    localStorage.removeItem("findlyx-language");
+  } else {
+    localStorage.setItem("findlyx-language",choice);
+  }
+
+  applyLanguage(choice);
 });
 
-languageSelect.addEventListener("change",()=>{
-const choice=languageSelect.value;
-if(choice==="auto")localStorage.removeItem("findlyx-language");
-else localStorage.setItem("findlyx-language",choice);
-applyLanguage(choice);
+colorSelect.addEventListener("change",() => {
+  applyColor(colorSelect.value);
 });
 
-colorSelect.addEventListener("change",()=>{
-applyColor(colorSelect.value);
-});
+const savedLanguage = localStorage.getItem("findlyx-language");
+languageSelect.value = savedLanguage || "auto";
 
-const savedLanguage=localStorage.getItem("findlyx-language");
-languageSelect.value=savedLanguage||"auto";
-applyLanguage(savedLanguage||"auto");
-applyColor(localStorage.getItem("findlyx-color")||"#78dce8");
+applyLanguage(savedLanguage || "auto");
+applyColor(localStorage.getItem("findlyx-color") || "#78dce8");
 </script>
 </body>
 </html>
