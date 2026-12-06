@@ -2,1163 +2,463 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#071326">
-  <title>FINDLYX — Search Smarter, Find Better</title>
-
-  <style>
-    * { box-sizing: border-box; }
-
-    :root {
-      color-scheme: dark;
-      --bg: #071326;
-      --panel: rgba(15, 35, 62, .78);
-      --line: rgba(133, 180, 231, .18);
-      --muted: #9bb0ca;
-      --cyan: #48d9f5;
-    }
-
-    body {
-      margin: 0;
-      min-height: 100vh;
-      font-family: Arial, sans-serif;
-      color: #f4f8ff;
-      text-align: center;
-      background:
-        radial-gradient(ellipse at 50% 5%, rgba(34,112,205,.28), transparent 42%),
-        radial-gradient(ellipse at 90% 55%, rgba(22,177,210,.10), transparent 35%),
-        var(--bg);
-      overflow-x: hidden;
-    }
-
-    .page {
-      width: min(100% - 32px, 1100px);
-      margin: auto;
-    }
-
-    .language-bar {
-      display: flex;
-      justify-content: flex-end;
-      padding: 16px 0 0;
-    }
-
-    #languageSelect, .fx-location select {
-      background: #102844;
-      color: #eaf6ff;
-      border: 1px solid rgba(104,173,255,.35);
-      border-radius: 9px;
-      padding: 9px 12px;
-      font-size: 14px;
-      cursor: pointer;
-      max-width: 100%;
-    }
-
-    header {
-      width: 100vw;
-      margin-inline: calc(50% - 50vw);
-      min-height: clamp(480px, 58vw, 700px);
-      padding: 76px 24px 68px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      position: relative;
-      isolation: isolate;
-      overflow: hidden;
-      background-image:
-        linear-gradient(
-          180deg,
-          rgba(4,13,29,.42) 0%,
-          rgba(5,17,36,.66) 55%,
-          #071326 100%
-        ),
-        url("./findlyx-logo-1.jpg");
-      background-size: cover;
-      background-position: center 42%;
-      border-bottom: 1px solid rgba(104,173,255,.22);
-      box-shadow: 0 22px 70px rgba(0,0,0,.24);
-    }
-
-    header > * { position: relative; z-index: 1; }
-    .logo { display: none; }
-
-    h1 {
-      direction: ltr;
-      font-size: clamp(38px, 8vw, 72px);
-      letter-spacing: 3px;
-      margin: 0;
-      font-weight: 800;
-      background: linear-gradient(90deg,#f7fbff 15%,#62dcff 55%,#438bff 90%);
-      -webkit-background-clip: text;
-      background-clip: text;
-      color: transparent;
-    }
-
-    .english {
-      direction: ltr;
-      color: #c3d9f3;
-      margin-top: 12px;
-      font-size: clamp(13px, 2vw, 16px);
-      letter-spacing: 1.8px;
-    }
-
-    .tagline {
-      color: #f0f7ff;
-      font-size: clamp(18px, 3vw, 23px);
-      margin-top: 24px;
-      font-weight: bold;
-    }
-
-    .intro {
-      color: #d0deef;
-      line-height: 1.9;
-      max-width: 620px;
-      margin: 14px auto 0;
-      font-size: clamp(13px, 2vw, 16px);
-    }
-
-    .search-panel {
-      margin: 28px auto 0;
-      padding: 10px;
-      max-width: 780px;
-      display: flex;
-      gap: 9px;
-      border: 1px solid rgba(104,173,255,.32);
-      border-radius: 18px;
-      background: rgba(13,31,55,.92);
-      box-shadow: 0 16px 55px rgba(0,0,0,.25),0 0 28px rgba(40,139,255,.08);
-    }
-
-    input {
-      flex: 1;
-      min-width: 0;
-      border: 0;
-      outline: 0;
-      background: transparent;
-      color: white;
-      padding: 14px 15px;
-      font-size: 16px;
-      direction: auto;
-    }
-
-    input::placeholder { color: #8299b5; }
-
-    button {
-      border: 0;
-      border-radius: 12px;
-      padding: 0 27px;
-      color: #041326;
-      font-size: 16px;
-      font-weight: bold;
-      background: linear-gradient(135deg,#54e4f5,#438cff);
-      cursor: pointer;
-      transition: transform .2s,opacity .2s;
-    }
-
-    button:hover { transform: translateY(-1px); }
-
-    button:disabled {
-      opacity: .65;
-      cursor: wait;
-      transform: none;
-    }
-
-    .hint {
-      color: #8299b5;
-      font-size: 12px;
-      margin: 12px 0 0;
-    }
-
-    #message {
-      max-width: 780px;
-      margin: 28px auto 0;
-      text-align: start;
-    }
-
-    .status {
-      color: #b9cce2;
-      text-align: center;
-      padding: 18px 12px;
-      border: 1px solid var(--line);
-      border-radius: 14px;
-      background: rgba(13,31,55,.56);
-      line-height: 1.8;
-    }
-
-    .loading {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 11px;
-    }
-
-    .spinner {
-      width: 19px;
-      height: 19px;
-      border: 2px solid rgba(85,207,255,.25);
-      border-top-color: var(--cyan);
-      border-radius: 50%;
-      animation: spin .8s linear infinite;
-    }
-
-    @keyframes spin { to { transform: rotate(360deg); } }
-
-    .summary {
-      color: #9eb6d2;
-      font-size: 13px;
-      margin: 0 3px 12px;
-    }
-
-    .result {
-      background: var(--panel);
-      border: 1px solid var(--line);
-      border-radius: 14px;
-      padding: 18px;
-      margin: 12px 0;
-      box-shadow: 0 8px 25px rgba(0,0,0,.12);
-    }
-
-    .result a {
-      color: #65dafa;
-      font-size: 18px;
-      font-weight: bold;
-      text-decoration: none;
-      overflow-wrap: anywhere;
-    }
-
-    .result a:hover {
-      color: #a5edff;
-      text-decoration: underline;
-    }
-
-    .result p {
-      color: #c0cfe1;
-      line-height: 1.75;
-      margin: 10px 0;
-    }
-
-    .url {
-      direction: ltr;
-      text-align: left;
-      display: block;
-      color: #829bb9;
-      overflow-wrap: anywhere;
-    }
-
-    .features {
-      display: grid;
-      grid-template-columns: repeat(3,1fr);
-      gap: 16px;
-      margin: 48px 0 0;
-    }
-
-    .feature {
-      border: 1px solid var(--line);
-      background: rgba(14,33,57,.48);
-      border-radius: 14px;
-      padding: 22px 15px;
-    }
-
-    .feature strong {
-      display: block;
-      color: #d9f5ff;
-      font-size: 15px;
-      margin-bottom: 9px;
-    }
-
-    .feature span {
-      color: #8fa8c5;
-      font-size: 13px;
-      line-height: 1.7;
-    }
-
-    /* FINDLYX CONTENT PORTAL */
-
-    .fx-portal {
-      margin: 55px auto 0;
-      text-align: right;
-    }
-
-    .fx-portal-heading {
-      margin-bottom: 22px;
-    }
-
-    .fx-portal-heading h2 {
-      color: #e8f6ff;
-      font-size: clamp(23px, 4vw, 30px);
-      margin: 0 0 10px;
-    }
-
-    .fx-portal-heading p {
-      color: var(--muted);
-      font-size: 14px;
-      line-height: 1.8;
-      margin: 0;
-    }
-
-    .fx-location {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 12px;
-      padding: 17px;
-      margin: 20px 0 25px;
-      border: 1px solid var(--line);
-      border-radius: 15px;
-      background: rgba(14,33,57,.62);
-    }
-
-    .fx-location label {
-      color: #d9edff;
-      font-size: 14px;
-      font-weight: bold;
-    }
-
-    .fx-location small {
-      display: block;
-      color: var(--muted);
-      margin-top: 5px;
-      font-weight: normal;
-    }
-
-    .fx-categories {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 13px;
-    }
-
-    .fx-category {
-      display: block;
-      min-height: 112px;
-      padding: 18px 13px;
-      text-decoration: none;
-      text-align: right;
-      color: #f1f7ff;
-      border: 1px solid var(--line);
-      border-radius: 14px;
-      background: linear-gradient(145deg,rgba(19,48,79,.88),rgba(10,27,49,.82));
-      transition: transform .2s, border-color .2s;
-    }
-
-    .fx-category:hover {
-      transform: translateY(-3px);
-      border-color: rgba(72,217,245,.55);
-    }
-
-    .fx-category .fx-icon {
-      display: block;
-      font-size: 25px;
-      margin-bottom: 10px;
-    }
-
-    .fx-category strong {
-      display: block;
-      font-size: 15px;
-      margin-bottom: 5px;
-    }
-
-    .fx-category span:last-child {
-      color: var(--muted);
-      font-size: 12px;
-      line-height: 1.6;
-    }
-
-    .fx-content-section {
-      margin-top: 35px;
-      scroll-margin-top: 20px;
-    }
-
-    .fx-content-section h3 {
-      color: #dff5ff;
-      font-size: 19px;
-      margin: 0 0 13px;
-    }
-
-    .fx-placeholder {
-      padding: 19px;
-      border: 1px solid var(--line);
-      border-radius: 13px;
-      background: rgba(14,33,57,.45);
-      color: var(--muted);
-      font-size: 13px;
-      line-height: 1.9;
-    }
-
-    .fx-placeholder strong {
-      color: #d9edff;
-      display: block;
-      margin-bottom: 5px;
-    }
-
-    .fx-note {
-      color: #718ba9;
-      font-size: 11px;
-      line-height: 1.8;
-      margin-top: 20px;
-    }
-
-    footer {
-      color: #6f87a5;
-      font-size: 12px;
-      padding: 45px 0 24px;
-    }
-
-    @media (min-width: 521px) and (max-width: 900px) {
-      header {
-        min-height: 520px;
-        padding: 65px 28px;
-        background-position: center center;
-      }
-      .features { gap: 10px; }
-    }
-
-    @media (max-width: 520px) {
-      .page { width: min(100% - 24px,900px); }
-
-      header {
-        min-height: 430px;
-        padding: 58px 18px 54px;
-        background-position: center center;
-      }
-
-      h1 {
-        font-size: clamp(36px,11vw,48px);
-        letter-spacing: 2px;
-      }
-
-      .english {
-        font-size: 12px;
-        letter-spacing: 1px;
-      }
-
-      .tagline {
-        font-size: 18px;
-        margin-top: 20px;
-      }
-
-      .intro { font-size: 13px; }
-
-      .search-panel {
-        flex-direction: column;
-        padding: 8px;
-        border-radius: 15px;
-      }
-
-      input { padding: 13px 12px; }
-      button { min-height: 48px; }
-
-      .features {
-        grid-template-columns: 1fr;
-        gap: 9px;
-        margin-top: 35px;
-      }
-
-      .feature { padding: 14px; }
-
-      .fx-categories {
-        grid-template-columns: repeat(2, 1fr);
-        gap: 9px;
-      }
-
-      .fx-category {
-        min-height: 105px;
-        padding: 14px 11px;
-      }
-
-      .fx-location {
-        align-items: stretch;
-        flex-direction: column;
-      }
-
-      .fx-location select { width: 100%; }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      *,*::before,*::after {
-        animation-duration: .01ms !important;
-        transition-duration: .01ms !important;
-      }
-    }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#080b12">
+<title>FINDLYX — Search</title>
+
+<style>
+:root {
+  color-scheme: dark;
+  --bg:#080b12;
+  --panel:#111722;
+  --line:#252e3d;
+  --text:#f3f6fb;
+  --muted:#8995a8;
+  --accent:#78dce8;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;
+  min-height:100vh;
+  background:radial-gradient(ellipse at 50% 20%,#142536 0%,transparent 48%),var(--bg);
+  color:var(--text);
+  font-family:Arial,sans-serif;
+}
+.page{width:min(100% - 28px,900px);margin:auto}
+.top{
+  display:flex;
+  justify-content:flex-end;
+  align-items:center;
+  gap:9px;
+  padding-top:20px;
+}
+select{
+  background:var(--panel);
+  color:var(--text);
+  border:1px solid var(--line);
+  border-radius:10px;
+  padding:9px 12px;
+  max-width:48%;
+}
+main{
+  min-height:calc(100vh - 100px);
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  padding:clamp(65px,15vh,145px) 0 50px;
+}
+.brand{text-align:center;margin-bottom:35px}
+.brand h1{
+  direction:ltr;
+  font-size:clamp(43px,10vw,66px);
+  letter-spacing:4px;
+  margin:0;
+  font-weight:800;
+}
+.brand h1 span{color:var(--accent)}
+.brand p{
+  color:var(--muted);
+  font-size:13px;
+  letter-spacing:2px;
+  margin:12px 0 0;
+}
+.search{
+  width:100%;
+  max-width:690px;
+  display:flex;
+  gap:9px;
+  padding:8px;
+  background:var(--panel);
+  border:1px solid var(--line);
+  border-radius:16px;
+  box-shadow:0 12px 45px #0005;
+}
+.search input{
+  flex:1;
+  min-width:0;
+  border:0;
+  outline:0;
+  background:transparent;
+  color:white;
+  font-size:16px;
+  padding:13px;
+  direction:auto;
+}
+.search input::placeholder{color:#778397}
+.search button{
+  border:0;
+  border-radius:11px;
+  padding:0 25px;
+  background:var(--accent);
+  color:#071218;
+  font-size:15px;
+  font-weight:bold;
+  cursor:pointer;
+}
+.search button:disabled{opacity:.6}
+.categories{
+  width:100%;
+  max-width:690px;
+  display:flex;
+  gap:9px;
+  overflow-x:auto;
+  padding:19px 1px 12px;
+  scrollbar-width:none;
+}
+.categories::-webkit-scrollbar{display:none}
+.category{
+  flex:0 0 auto;
+  border:1px solid var(--line);
+  background:var(--panel);
+  color:#cbd5e2;
+  border-radius:20px;
+  padding:9px 15px;
+  font-size:13px;
+  cursor:pointer;
+}
+.category:hover,.category:focus{
+  border-color:var(--accent);
+  color:var(--accent);
+}
+#message{width:100%;max-width:690px;margin-top:28px}
+.status{
+  color:var(--muted);
+  text-align:center;
+  padding:20px 12px;
+  line-height:1.8;
+}
+.summary{color:var(--muted);font-size:13px;margin:0 0 12px}
+.result{
+  background:var(--panel);
+  border:1px solid var(--line);
+  border-radius:13px;
+  padding:17px;
+  margin:11px 0;
+}
+.result a{
+  color:var(--accent);
+  font-size:17px;
+  font-weight:bold;
+  text-decoration:none;
+  overflow-wrap:anywhere;
+}
+.result p{color:#bdc7d5;line-height:1.7;margin:10px 0}
+.url{
+  display:block;
+  direction:ltr;
+  text-align:left;
+  color:var(--muted);
+  font-size:12px;
+  overflow-wrap:anywhere;
+}
+.spinner{
+  display:inline-block;
+  width:17px;height:17px;
+  border:2px solid #ffffff30;
+  border-top-color:var(--accent);
+  border-radius:50%;
+  vertical-align:middle;
+  margin-inline-end:9px;
+  animation:spin .8s linear infinite;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+footer{text-align:center;color:#647084;font-size:11px;padding:25px 0}
+@media(max-width:520px){
+  main{padding-top:90px}
+  .search{flex-direction:column}
+  .search button{min-height:47px}
+  .brand{margin-bottom:28px}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important}
+}
+</style>
 </head>
 
 <body>
-  <div class="page">
+<div class="page">
+  <div class="top">
+    <select id="language" aria-label="Language">
+      <option value="auto">Auto</option>
+      <option value="ar">العربية</option>
+      <option value="en">English</option>
+      <option value="fr">Français</option>
+      <option value="es">Español</option>
+      <option value="de">Deutsch</option>
+      <option value="zh">中文</option>
+    </select>
 
-    <div class="language-bar">
-      <select id="languageSelect" aria-label="Select language">
-        <option value="ar">العربية</option>
-        <option value="en">English</option>
-        <option value="fr">Français</option>
-        <option value="es">Español</option>
-        <option value="de">Deutsch</option>
-        <option value="zh">中文</option>
-      </select>
-    </div>
-
-    <header>
-      <img class="logo" src="./findlyx-logo-1.jpg" alt="FINDLYX">
-      <h1>FINDLYX</h1>
-      <div class="english">SEARCH SMARTER, FIND BETTER</div>
-
-      <div class="tagline" data-i18n="tagline">
-        الويب أوسع. اكتشفه بطريقتك.
-      </div>
-
-      <p class="intro" data-i18n="intro">
-        مساحة بحث مجتمعية تساعدك على الوصول إلى ما تبحث عنه،
-        بخطوات بسيطة وتجربة واضحة.
-      </p>
-    </header>
-
-    <main>
-      <!-- SEARCH ENGINE -->
-      <form class="search-panel" id="searchForm">
-        <input
-          id="searchInput"
-          type="search"
-          data-i18n-placeholder="placeholder"
-          placeholder="اكتب ما تريد البحث عنه..."
-          aria-label="عبارة البحث"
-          required
-        >
-        <button type="submit" data-i18n="searchButton">
-          ابحث الآن
-        </button>
-      </form>
-
-      <div class="hint" data-i18n="hint">
-        اكتب كلمة أو عبارة ثم اضغط على «ابحث الآن»
-      </div>
-
-      <section id="message" data-state="welcome" aria-live="polite">
-        <div class="status" data-i18n="welcome">
-          ابدأ رحلتك بالبحث عن شيء يثير فضولك.
-        </div>
-      </section>
-
-      <!-- ORIGINAL FEATURES -->
-      <section class="features" aria-label="FINDLYX features">
-        <div class="feature">
-          <strong data-i18n="feature1Title">بحث بسيط</strong>
-          <span data-i18n="feature1Text">واجهة واضحة وسهلة الاستخدام.</span>
-        </div>
-
-        <div class="feature">
-          <strong data-i18n="feature2Title">مشروع مجتمعي</strong>
-          <span data-i18n="feature2Text">نطمح إلى تطويره بمساهمة المجتمع.</span>
-        </div>
-
-        <div class="feature">
-          <strong data-i18n="feature3Title">اكتشف المزيد</strong>
-          <span data-i18n="feature3Text">ابدأ بكلمة، وافتح النتائج ذات الصلة.</span>
-        </div>
-      </section>
-
-      <!-- NEW FINDLYX PORTAL -->
-      <section class="fx-portal" id="portal">
-
-        <div class="fx-portal-heading">
-          <h2>اكتشف عالمك مع FINDLYX</h2>
-          <p>
-            أكثر من مجرد محرك بحث. بوابتك لاكتشاف الأخبار والمعرفة
-            والرياضة والتكنولوجيا وما يحدث حولك.
-          </p>
-        </div>
-
-        <div class="fx-location">
-          <div>
-            <label for="fxCitySelect">📍 منطقتك</label>
-            <small>اختر مدينتك لتخصيص المحتوى المحلي لاحقًا.</small>
-          </div>
-
-          <select id="fxCitySelect">
-            <option value="الجزائر العاصمة">الجزائر العاصمة</option>
-            <option value="وهران">وهران</option>
-            <option value="قسنطينة">قسنطينة</option>
-            <option value="عنابة">عنابة</option>
-            <option value="سطيف">سطيف</option>
-            <option value="تيزي وزو">تيزي وزو</option>
-            <option value="البليدة">البليدة</option>
-            <option value="بجاية">بجاية</option>
-            <option value="تلمسان">تلمسان</option>
-            <option value="مدينة أخرى">مدينة أخرى</option>
-          </select>
-        </div>
-
-        <div class="fx-categories">
-
-          <a class="fx-category" href="#fx-news">
-            <span class="fx-icon">📰</span>
-            <strong>الأخبار</strong>
-            <span>أخبار محلية وعالمية</span>
-          </a>
-
-          <a class="fx-category" href="#fx-weather">
-            <span class="fx-icon">🌤️</span>
-            <strong>الطقس</strong>
-            <span>حالة الطقس في منطقتك</span>
-          </a>
-
-          <a class="fx-category" href="#fx-sports">
-            <span class="fx-icon">⚽</span>
-            <strong>الرياضة</strong>
-            <span>المباريات والنتائج</span>
-          </a>
-
-          <a class="fx-category" href="#fx-events">
-            <span class="fx-icon">🎭</span>
-            <strong>الفعاليات</strong>
-            <span>ما يحدث بالقرب منك</span>
-          </a>
-
-          <a class="fx-category" href="#fx-video">
-            <span class="fx-icon">🎬</span>
-            <strong>الفيديو</strong>
-            <span>محتوى مرئي متنوع</span>
-          </a>
-
-          <a class="fx-category" href="#fx-tech">
-            <span class="fx-icon">💻</span>
-            <strong>التكنولوجيا</strong>
-            <span>تقنية وابتكارات</span>
-          </a>
-
-          <a class="fx-category" href="#fx-knowledge">
-            <span class="fx-icon">📚</span>
-            <strong>المعرفة</strong>
-            <span>مقالات واكتشافات</span>
-          </a>
-
-          <a class="fx-category" href="#fx-trending">
-            <span class="fx-icon">🔥</span>
-            <strong>الأكثر تداولًا</strong>
-            <span>المواضيع الرائجة</span>
-          </a>
-
-          <a class="fx-category" href="#fx-nearby">
-            <span class="fx-icon">📍</span>
-            <strong>بالقرب منك</strong>
-            <span>أماكن وخدمات محلية</span>
-          </a>
-
-        </div>
-
-        <!-- PORTAL CONTENT AREAS -->
-
-        <section class="fx-content-section" id="fx-news">
-          <h3>📰 آخر الأخبار</h3>
-          <div class="fx-placeholder">
-            <strong>الأخبار المحلية والعالمية</strong>
-            ستظهر هنا عناوين الأخبار وملخصاتها وروابط مصادرها
-            من مؤسسات إعلامية حقيقية، بعد ربط مصادر الأخبار.
-            <br>
-            المصادر المخطط لها: الشروق الجزائرية، النهار الجزائرية،
-            الجزيرة، BBC ومصادر أخرى.
-          </div>
-        </section>
-
-        <section class="fx-content-section" id="fx-weather">
-          <h3>🌤️ الطقس</h3>
-          <div class="fx-placeholder">
-            <strong>الطقس في منطقتك</strong>
-            ستظهر هنا درجات الحرارة وحالة الطقس والتوقعات
-            بعد ربط خدمة طقس موثوقة.
-          </div>
-        </section>
-
-        <section class="fx-content-section" id="fx-sports">
-          <h3>⚽ الرياضة</h3>
-          <div class="fx-placeholder">
-            <strong>عالم الرياضة</strong>
-            ستظهر هنا أخبار الفرق والمباريات والنتائج
-            ومواعيد المنافسات بعد ربط مصادر رياضية.
-          </div>
-        </section>
-
-        <section class="fx-content-section" id="fx-events">
-          <h3>🎭 الفعاليات المحلية</h3>
-          <div class="fx-placeholder">
-            <strong>اكتشف ما يحدث في مدينتك</strong>
-            ستظهر هنا الفعاليات الثقافية والمعارض والأنشطة
-            والمناسبات المحلية بعد توفير مصادر مناسبة.
-          </div>
-        </section>
-
-        <section class="fx-content-section" id="fx-video">
-          <h3>🎬 الفيديو</h3>
-          <div class="fx-placeholder">
-            <strong>محتوى مرئي</strong>
-            مساحة لاكتشاف الفيديوهات والمحتوى المرئي من مصادر
-            ومنصات مختلفة، مع روابط للمحتوى الأصلي.
-          </div>
-        </section>
-
-        <section class="fx-content-section" id="fx-tech">
-          <h3>💻 التكنولوجيا</h3>
-          <div class="fx-placeholder">
-            <strong>أحدث أخبار التقنية</strong>
-            ستظهر هنا أخبار الذكاء الاصطناعي والهواتف
-            والبرمجيات والابتكارات والشركات التقنية.
-          </div>
-        </section>
-
-        <section class="fx-content-section" id="fx-knowledge">
-          <h3>📚 المعرفة والاكتشاف</h3>
-          <div class="fx-placeholder">
-            <strong>تعلم واكتشف أشياء جديدة</strong>
-            مقالات تعليمية ومعرفة علمية وتاريخية وثقافية
-            وروابط إلى مصادر مفيدة.
-          </div>
-        </section>
-
-        <section class="fx-content-section" id="fx-trending">
-          <h3>🔥 الأكثر تداولًا</h3>
-          <div class="fx-placeholder">
-            <strong>ما الذي يبحث عنه الناس؟</strong>
-            ستظهر هنا الموضوعات والكلمات الأكثر تداولًا
-            بعد بناء نظام يجمع بيانات الاتجاهات بصورة موثوقة.
-          </div>
-        </section>
-
-        <section class="fx-content-section" id="fx-nearby">
-          <h3>📍 أماكن وخدمات بالقرب منك</h3>
-          <div class="fx-placeholder">
-            <strong>اكتشف الأماكن والخدمات المحلية</strong>
-            ستظهر هنا المطاعم والمتاجر والخدمات والأماكن العامة
-            وفق المدينة التي تختارها.
-            <br>
-            لن يتم طلب موقعك الدقيق دون إذن منفصل منك.
-          </div>
-        </section>
-
-        <p class="fx-note">
-          هذه الأقسام هي الهيكل الأولي للبوابة. لا تعرض بيانات مباشرة
-          أو تحديثات تلقائية حتى يتم ربط مصادرها وخدماتها والتحقق منها.
-        </p>
-
-      </section>
-    </main>
-
-    <footer data-i18n="footer">
-      FINDLYX — مشروع بحث مجتمعي
-    </footer>
+    <select id="themeColor" aria-label="Interface color">
+      <option value="#78dce8">🩵 سماوي</option>
+      <option value="#8b9cff">💙 أزرق</option>
+      <option value="#b68cff">💜 بنفسجي</option>
+      <option value="#65d69a">💚 أخضر</option>
+      <option value="#ffad72">🧡 برتقالي</option>
+    </select>
   </div>
 
-  <script>
-    const API_BASE = "https://findlyx-api.onrender.com";
-
-    const translations = {
-      ar: {
-        tagline: "الويب أوسع. اكتشفه بطريقتك.",
-        intro: "مساحة بحث مجتمعية تساعدك على الوصول إلى ما تبحث عنه، بخطوات بسيطة وتجربة واضحة.",
-        placeholder: "اكتب ما تريد البحث عنه...",
-        searchButton: "ابحث الآن",
-        hint: "اكتب كلمة أو عبارة ثم اضغط على «ابحث الآن»",
-        welcome: "ابدأ رحلتك بالبحث عن شيء يثير فضولك.",
-        feature1Title: "بحث بسيط",
-        feature1Text: "واجهة واضحة وسهلة الاستخدام.",
-        feature2Title: "مشروع مجتمعي",
-        feature2Text: "نطمح إلى تطويره بمساهمة المجتمع.",
-        feature3Title: "اكتشف المزيد",
-        feature3Text: "ابدأ بكلمة، وافتح النتائج ذات الصلة.",
-        footer: "FINDLYX — مشروع بحث مجتمعي",
-        loading: "جارٍ الاتصال بمحرك البحث...",
-        slow: "ما زلنا نحاول الاتصال، قد يستغرق الأمر لحظات إضافية...",
-        resultCount: "عدد النتائج:",
-        experimental: "نتائج الفهرس التجريبي",
-        empty: "لم نعثر على نتائج مطابقة في الفهرس التجريبي الحالي.",
-        error: "تعذر الاتصال بمحرك البحث حالياً. تحقق من اتصالك وحاول مرة أخرى."
-      },
-
-      en: {
-        tagline: "The web is bigger. Explore it your way.",
-        intro: "A community search space helping you find what you are looking for through a simple and clear experience.",
-        placeholder: "Type what you want to search for...",
-        searchButton: "Search",
-        hint: "Enter a word or phrase and press Search",
-        welcome: "Start your journey by searching for something that sparks your curiosity.",
-        feature1Title: "Simple Search",
-        feature1Text: "A clear and easy-to-use interface.",
-        feature2Title: "Community Project",
-        feature2Text: "We aim to grow with contributions from the community.",
-        feature3Title: "Discover More",
-        feature3Text: "Start with a word and explore related results.",
-        footer: "FINDLYX — A community search project",
-        loading: "Connecting to the search engine...",
-        slow: "Still trying to connect. The free server may need a few more moments...",
-        resultCount: "Results:",
-        experimental: "Experimental index results",
-        empty: "No matching results were found in the current experimental index.",
-        error: "Unable to connect to the search engine. Check your connection and try again."
-      },
-
-      fr: {
-        tagline: "Le web est plus vaste. Explorez-le à votre façon.",
-        intro: "Un espace de recherche communautaire pour trouver ce que vous cherchez, simplement.",
-        placeholder: "Saisissez votre recherche...",
-        searchButton: "Rechercher",
-        hint: "Saisissez un mot ou une phrase puis cliquez sur Rechercher",
-        welcome: "Commencez votre exploration en recherchant quelque chose qui vous intrigue.",
-        feature1Title: "Recherche simple",
-        feature1Text: "Une interface claire et facile à utiliser.",
-        feature2Title: "Projet communautaire",
-        feature2Text: "Nous souhaitons évoluer grâce à la communauté.",
-        feature3Title: "Découvrez davantage",
-        feature3Text: "Commencez par un mot et explorez les résultats associés.",
-        footer: "FINDLYX — Projet de recherche communautaire",
-        loading: "Connexion au moteur de recherche...",
-        slow: "Connexion en cours. Le serveur gratuit peut prendre quelques instants...",
-        resultCount: "Résultats :",
-        experimental: "Résultats de l'index expérimental",
-        empty: "Aucun résultat correspondant dans l'index expérimental actuel.",
-        error: "Connexion impossible. Vérifiez votre connexion et réessayez."
-      },
-
-      es: {
-        tagline: "La web es más grande. Explórala a tu manera.",
-        intro: "Un espacio de búsqueda comunitario que te ayuda a encontrar lo que buscas de forma sencilla.",
-        placeholder: "Escribe lo que quieres buscar...",
-        searchButton: "Buscar",
-        hint: "Escribe una palabra o frase y pulsa Buscar",
-        welcome: "Comienza tu viaje buscando algo que despierte tu curiosidad.",
-        feature1Title: "Búsqueda sencilla",
-        feature1Text: "Una interfaz clara y fácil de usar.",
-        feature2Title: "Proyecto comunitario",
-        feature2Text: "Queremos crecer con la participación de la comunidad.",
-        feature3Title: "Descubre más",
-        feature3Text: "Empieza con una palabra y explora resultados relacionados.",
-        footer: "FINDLYX — Proyecto de búsqueda comunitario",
-        loading: "Conectando con el motor de búsqueda...",
-        slow: "Seguimos intentando conectar. El servidor gratuito puede tardar unos momentos...",
-        resultCount: "Resultados:",
-        experimental: "Resultados del índice experimental",
-        empty: "No se encontraron resultados en el índice experimental actual.",
-        error: "No se pudo conectar. Comprueba tu conexión e inténtalo de nuevo."
-      },
-
-      de: {
-        tagline: "Das Web ist größer. Entdecke es auf deine Weise.",
-        intro: "Eine gemeinschaftliche Suchplattform, die dir hilft, einfach zu finden, wonach du suchst.",
-        placeholder: "Gib deinen Suchbegriff ein...",
-        searchButton: "Suchen",
-        hint: "Gib ein Wort oder einen Satz ein und klicke auf Suchen",
-        welcome: "Beginne deine Entdeckungsreise mit einer Suche, die deine Neugier weckt.",
-        feature1Title: "Einfache Suche",
-        feature1Text: "Eine klare und benutzerfreundliche Oberfläche.",
-        feature2Title: "Gemeinschaftsprojekt",
-        feature2Text: "Wir möchten gemeinsam mit der Community wachsen.",
-        feature3Title: "Mehr entdecken",
-        feature3Text: "Beginne mit einem Wort und entdecke passende Ergebnisse.",
-        footer: "FINDLYX — Gemeinschaftliches Suchprojekt",
-        loading: "Verbindung zur Suchmaschine wird hergestellt...",
-        slow: "Verbindung wird weiterhin hergestellt. Der kostenlose Server benötigt möglicherweise etwas Zeit...",
-        resultCount: "Ergebnisse:",
-        experimental: "Ergebnisse des experimentellen Index",
-        empty: "Keine passenden Ergebnisse im aktuellen experimentellen Index gefunden.",
-        error: "Verbindung zur Suchmaschine fehlgeschlagen. Bitte überprüfe deine Verbindung."
-      },
-
-      zh: {
-        tagline: "网络世界更广阔。按照你的方式探索。",
-        intro: "一个社区搜索平台，帮助你通过简单清晰的体验找到所需内容。",
-        placeholder: "输入你想搜索的内容...",
-        searchButton: "搜索",
-        hint: "输入关键词或短语，然后点击搜索",
-        welcome: "开始搜索，探索让你好奇的内容。",
-        feature1Title: "简单搜索",
-        feature1Text: "清晰易用的界面。",
-        feature2Title: "社区项目",
-        feature2Text: "我们希望通过社区的参与不断发展。",
-        feature3Title: "发现更多",
-        feature3Text: "从一个词开始，探索相关结果。",
-        footer: "FINDLYX — 社区搜索项目",
-        loading: "正在连接搜索引擎...",
-        slow: "仍在尝试连接，免费服务器可能需要一些时间...",
-        resultCount: "结果数量：",
-        experimental: "实验索引结果",
-        empty: "当前实验索引中没有找到匹配结果。",
-        error: "暂时无法连接搜索引擎。请检查网络后重试。"
-      }
-    };
-
-    const form = document.getElementById("searchForm");
-    const input = document.getElementById("searchInput");
-    const message = document.getElementById("message");
-    const languageSelect = document.getElementById("languageSelect");
-    const searchButton = form.querySelector("button");
-
-    let currentLanguage = "en";
-
-    let searchState = {
-      type: "welcome",
-      data: null
-    };
-
-    function detectLanguage() {
-      const saved = localStorage.getItem("findlyx-language");
-
-      if (saved && translations[saved]) {
-        return saved;
-      }
-
-      const browserLanguages =
-        navigator.languages || [navigator.language || "en"];
-
-      for (const language of browserLanguages) {
-        const code = language.toLowerCase().split("-")[0];
-
-        if (translations[code]) return code;
-      }
-
-      return "en";
-    }
-
-    function t(key) {
-      return translations[currentLanguage][key] ||
-             translations.en[key] ||
-             key;
-    }
-
-    function applyLanguage(language, saveChoice = false) {
-      if (!translations[language]) language = "en";
-
-      currentLanguage = language;
-
-      document.documentElement.lang = language;
-      document.documentElement.dir = language === "ar" ? "rtl" : "ltr";
-
-      languageSelect.value = language;
-
-      document.querySelectorAll("[data-i18n]").forEach(element => {
-        const key = element.dataset.i18n;
-        element.textContent = t(key);
-      });
-
-      document.querySelectorAll("[data-i18n-placeholder]").forEach(element => {
-        const key = element.dataset.i18nPlaceholder;
-        element.placeholder = t(key);
-      });
-
-      input.setAttribute("aria-label", t("placeholder"));
-
-      languageSelect.setAttribute(
-        "aria-label",
-        language === "ar" ? "اختر اللغة" : "Select language"
-      );
-
-      document.title = "FINDLYX — " + t("searchButton");
-
-      searchButton.textContent =
-        searchState.type === "loading" ? t("loading") : t("searchButton");
-
-      renderMessage();
-    }
-
-    function renderMessage() {
-      message.replaceChildren();
-      message.dataset.state = searchState.type;
-
-      if (searchState.type === "welcome") {
-        const box = document.createElement("div");
-        box.className = "status";
-        box.textContent = t("welcome");
-        message.appendChild(box);
-        return;
-      }
-
-      if (searchState.type === "loading") {
-        const box = document.createElement("div");
-        box.className = "status";
-
-        const loading = document.createElement("div");
-        loading.className = "loading";
-
-        const spinner = document.createElement("span");
-        spinner.className = "spinner";
-
-        const text = document.createElement("span");
-        text.textContent = searchState.data && searchState.data.slow
-          ? t("slow")
-          : t("loading");
-
-        loading.append(spinner, text);
-        box.appendChild(loading);
-        message.appendChild(box);
-        return;
-      }
-
-      if (searchState.type === "error") {
-        const box = document.createElement("div");
-        box.className = "status";
-        box.textContent = t("error");
-        message.appendChild(box);
-        return;
-      }
-
-      if (searchState.type === "empty") {
-        const summary = document.createElement("p");
-        summary.className = "summary";
-        summary.textContent =
-          t("resultCount") + " 0 — " + t("experimental");
-
-        const box = document.createElement("div");
-        box.className = "status";
-        box.textContent = t("empty");
-
-        message.append(summary, box);
-        return;
-      }
-
-      if (searchState.type === "results") {
-        const data = searchState.data;
-
-        const summary = document.createElement("p");
-        summary.className = "summary";
-        summary.textContent =
-          t("resultCount") + " " + data.total + " — " + t("experimental");
-
-        message.appendChild(summary);
-
-        data.results.forEach(item => {
-          const card = document.createElement("article");
-          card.className = "result";
-
-          const title = document.createElement("a");
-          let safeUrl = null;
-
-          try {
-            const parsed = new URL(item.url);
-
-            if (
-              parsed.protocol === "https:" ||
-              parsed.protocol === "http:"
-            ) {
-              safeUrl = parsed.href;
-            }
-          } catch (_) {}
-
-          if (safeUrl) {
-            title.href = safeUrl;
-            title.target = "_blank";
-            title.rel = "noopener noreferrer";
-          } else {
-            title.removeAttribute("href");
-          }
-
-          title.textContent =
-            item.title || item.url || "Untitled";
-
-          const description = document.createElement("p");
-          description.textContent = item.description || "";
-
-          const url = document.createElement("small");
-          url.className = "url";
-          url.textContent = item.url || "";
-
-          card.append(title, description, url);
-          message.appendChild(card);
-        });
-      }
-    }
-
-    languageSelect.addEventListener("change", function() {
-      const selected = languageSelect.value;
-      localStorage.setItem("findlyx-language", selected);
-      applyLanguage(selected);
-    });
-
-    form.addEventListener("submit", async function(event) {
-      event.preventDefault();
-
-      const query = input.value.trim();
-      if (!query) return;
-
-      searchButton.disabled = true;
-
-      searchState = {
-        type: "loading",
-        data: { slow: false }
-      };
-
-      renderMessage();
-      searchButton.textContent = t("loading");
-
-      let slowNotice = setTimeout(function() {
-        if (searchState.type === "loading") {
-          searchState.data.slow = true;
-          renderMessage();
-        }
-      }, 5000);
-
-      try {
-        const response = await fetch(API_BASE + "/search", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify({ query })
-        });
-
-        if (!response.ok) {
-          throw new Error("HTTP " + response.status);
-        }
-
-        const data = await response.json();
-
-        if (!Array.isArray(data.results)) {
-          throw new Error("Invalid search response");
-        }
-
-        if (data.results.length === 0) {
-          searchState = {
-            type: "empty",
-            data: data
-          };
-        } else {
-          searchState = {
-            type: "results",
-            data: data
-          };
-        }
-
-        renderMessage();
-
-      } catch (error) {
-        searchState = {
-          type: "error",
-          data: null
-        };
-
-        renderMessage();
-
-      } finally {
-        clearTimeout(slowNotice);
-        searchButton.disabled = false;
-        searchButton.textContent = t("searchButton");
-      }
-    });
-
-    // Save and restore the visitor's selected city.
-    const citySelect = document.getElementById("fxCitySelect");
-
-    const savedCity = localStorage.getItem("findlyx-city");
-
-    if (savedCity) {
-      const cityOption = Array.from(citySelect.options)
-        .find(option => option.value === savedCity);
-
-      if (cityOption) citySelect.value = savedCity;
-    }
-
-    citySelect.addEventListener("change", function() {
-      localStorage.setItem("findlyx-city", citySelect.value);
-    });
-
-    // Detect the visitor's language on page load.
-    applyLanguage(detectLanguage());
-  </script>
+  <main>
+    <div class="brand">
+      <h1>FINDL<span>YX</span></h1>
+      <p>SEARCH SMARTER, FIND BETTER</p>
+    </div>
+
+    <form class="search" id="searchForm">
+      <input id="searchInput" type="search"
+        placeholder="اكتب ما تريد البحث عنه..."
+        autocomplete="off" required>
+      <button id="searchButton" type="submit">ابحث</button>
+    </form>
+
+    <nav class="categories" id="categories" aria-label="Search categories">
+      <button class="category" data-query="أخبار">📰 الأخبار</button>
+      <button class="category" data-query="الطقس">🌤️ الطقس</button>
+      <button class="category" data-query="رياضة">⚽ الرياضة</button>
+      <button class="category" data-query="تكنولوجيا">💻 التقنية</button>
+      <button class="category" data-query="معرفة وعلوم">📚 المعرفة</button>
+      <button class="category" data-query="فيديو">🎬 الفيديو</button>
+    </nav>
+
+    <section id="message" aria-live="polite">
+      <div class="status">ابدأ البحث واكتشف ما تريد.</div>
+    </section>
+  </main>
+
+  <footer>FINDLYX</footer>
+</div>
+
+<script>
+const API_BASE="https://findlyx-api.onrender.com";
+
+const translations={
+ar:{
+placeholder:"اكتب ما تريد البحث عنه...",search:"ابحث",
+welcome:"ابدأ البحث واكتشف ما تريد.",
+loading:"جارٍ الاتصال بمحرك البحث...",
+slow:"الخادم يستغرق وقتاً إضافياً...",
+error:"تعذر الاتصال بمحرك البحث. حاول مرة أخرى.",
+empty:"لم نعثر على نتائج مطابقة.",
+count:"عدد النتائج:",experimental:"نتائج الفهرس الحالي",
+categories:["الأخبار","الطقس","الرياضة","التقنية","المعرفة","الفيديو"]
+},
+en:{
+placeholder:"Search the web...",search:"Search",
+welcome:"Start searching and discover what you need.",
+loading:"Connecting to search...",slow:"The server is taking a little longer...",
+error:"Could not connect. Please try again.",
+empty:"No matching results found.",count:"Results:",
+experimental:"Current index results",
+categories:["News","Weather","Sports","Technology","Knowledge","Video"]
+},
+fr:{
+placeholder:"Rechercher sur le web...",search:"Rechercher",
+welcome:"Commencez votre recherche.",loading:"Connexion au moteur de recherche...",
+slow:"Le serveur prend plus de temps...",error:"Connexion impossible. Réessayez.",
+empty:"Aucun résultat correspondant.",count:"Résultats :",
+experimental:"Résultats de l'index actuel",
+categories:["Actualités","Météo","Sport","Technologie","Savoir","Vidéo"]
+},
+es:{
+placeholder:"Buscar en la web...",search:"Buscar",
+welcome:"Empieza a buscar y descubre.",loading:"Conectando con el buscador...",
+slow:"El servidor está tardando un poco más...",
+error:"No se pudo conectar. Inténtalo de nuevo.",
+empty:"No se encontraron resultados.",count:"Resultados:",
+experimental:"Resultados del índice actual",
+categories:["Noticias","Clima","Deportes","Tecnología","Conocimiento","Vídeo"]
+},
+de:{
+placeholder:"Im Web suchen...",search:"Suchen",
+welcome:"Beginne deine Suche.",loading:"Verbindung zur Suche...",
+slow:"Der Server benötigt etwas länger...",
+error:"Verbindung fehlgeschlagen. Bitte erneut versuchen.",
+empty:"Keine passenden Ergebnisse gefunden.",count:"Ergebnisse:",
+experimental:"Ergebnisse des aktuellen Index",
+categories:["Nachrichten","Wetter","Sport","Technik","Wissen","Video"]
+},
+zh:{
+placeholder:"搜索网络...",search:"搜索",
+welcome:"开始搜索，探索更多内容。",loading:"正在连接搜索引擎...",
+slow:"服务器需要更多时间...",error:"无法连接，请重试。",
+empty:"没有找到匹配结果。",count:"结果数量：",
+experimental:"当前索引结果",
+categories:["新闻","天气","体育","科技","知识","视频"]
+}
+};
+
+const categoryQueries=["أخبار","الطقس","رياضة","تكنولوجيا","معرفة وعلوم","فيديو"];
+const form=document.getElementById("searchForm");
+const input=document.getElementById("searchInput");
+const button=document.getElementById("searchButton");
+const message=document.getElementById("message");
+const languageSelect=document.getElementById("language");
+const colorSelect=document.getElementById("themeColor");
+const categoryButtons=[...document.querySelectorAll(".category")];
+
+let currentLanguage="ar";
+let searchState={type:"welcome",data:null};
+
+function detectLanguage(){
+const langs=navigator.languages||[navigator.language||"en"];
+for(const lang of langs){
+const code=lang.toLowerCase().split("-")[0];
+if(translations[code])return code;
+}
+return "en";
+}
+
+function t(key){
+return translations[currentLanguage][key]||translations.en[key]||key;
+}
+
+function applyColor(color){
+const allowed=["#78dce8","#8b9cff","#b68cff","#65d69a","#ffad72"];
+const selected=allowed.includes(color)?color:"#78dce8";
+document.documentElement.style.setProperty("--accent",selected);
+colorSelect.value=selected;
+localStorage.setItem("findlyx-color",selected);
+}
+
+function applyLanguage(choice){
+const language=choice==="auto"?detectLanguage():choice;
+currentLanguage=translations[language]?language:"en";
+document.documentElement.lang=currentLanguage;
+document.documentElement.dir=currentLanguage==="ar"?"rtl":"ltr";
+input.placeholder=t("placeholder");
+button.textContent=t("search");
+categoryButtons.forEach((item,index)=>{
+item.textContent=["📰 ","🌤️ ","⚽ ","💻 ","📚 ","🎬 "][index]+t("categories")[index];
+});
+renderMessage();
+}
+
+function renderMessage(){
+message.replaceChildren();
+
+if(searchState.type==="welcome"){
+const box=document.createElement("div");
+box.className="status";
+box.textContent=t("welcome");
+message.appendChild(box);
+return;
+}
+
+if(searchState.type==="loading"){
+const box=document.createElement("div");
+box.className="status";
+const spinner=document.createElement("span");
+spinner.className="spinner";
+box.append(spinner,document.createTextNode(searchState.data?.slow?t("slow"):t("loading")));
+message.appendChild(box);
+return;
+}
+
+if(searchState.type==="error"||searchState.type==="empty"){
+const box=document.createElement("div");
+box.className="status";
+box.textContent=searchState.type==="error"?t("error"):t("empty");
+message.appendChild(box);
+return;
+}
+
+if(searchState.type==="results"){
+const data=searchState.data;
+const summary=document.createElement("p");
+summary.className="summary";
+summary.textContent=t("count")+" "+data.total+" — "+t("experimental");
+message.appendChild(summary);
+
+data.results.forEach(item=>{
+const card=document.createElement("article");
+card.className="result";
+const title=document.createElement("a");
+let safeUrl=null;
+
+try{
+const parsed=new URL(item.url);
+if(parsed.protocol==="https:"||parsed.protocol==="http:")safeUrl=parsed.href;
+}catch(_){}
+
+if(safeUrl){
+title.href=safeUrl;
+title.target="_blank";
+title.rel="noopener noreferrer";
+}
+title.textContent=item.title||item.url||"Untitled";
+
+const description=document.createElement("p");
+description.textContent=item.description||"";
+const url=document.createElement("small");
+url.className="url";
+url.textContent=item.url||"";
+card.append(title,description,url);
+message.appendChild(card);
+});
+}
+}
+
+async function runSearch(query){
+if(!query.trim())return;
+button.disabled=true;
+searchState={type:"loading",data:{slow:false}};
+renderMessage();
+
+const slowNotice=setTimeout(()=>{
+if(searchState.type==="loading"){
+searchState.data.slow=true;
+renderMessage();
+}
+},5000);
+
+try{
+const response=await fetch(API_BASE+"/search",{
+method:"POST",
+headers:{"Content-Type":"application/json"},
+body:JSON.stringify({query})
+});
+if(!response.ok)throw new Error("HTTP "+response.status);
+const data=await response.json();
+if(!Array.isArray(data.results))throw new Error("Invalid response");
+
+searchState={type:data.results.length?"results":"empty",data};
+}catch(error){
+searchState={type:"error",data:null};
+}finally{
+clearTimeout(slowNotice);
+button.disabled=false;
+button.textContent=t("search");
+renderMessage();
+}
+}
+
+form.addEventListener("submit",event=>{
+event.preventDefault();
+runSearch(input.value.trim());
+});
+
+categoryButtons.forEach((item,index)=>{
+item.addEventListener("click",()=>{
+input.value=categoryQueries[index];
+runSearch(input.value);
+});
+});
+
+languageSelect.addEventListener("change",()=>{
+const choice=languageSelect.value;
+if(choice==="auto")localStorage.removeItem("findlyx-language");
+else localStorage.setItem("findlyx-language",choice);
+applyLanguage(choice);
+});
+
+colorSelect.addEventListener("change",()=>{
+applyColor(colorSelect.value);
+});
+
+const savedLanguage=localStorage.getItem("findlyx-language");
+languageSelect.value=savedLanguage||"auto";
+applyLanguage(savedLanguage||"auto");
+applyColor(localStorage.getItem("findlyx-color")||"#78dce8");
+</script>
 </body>
 </html>
