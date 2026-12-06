@@ -5,7 +5,7 @@ import urllib.parse
 import crawler
 
 
-BASE_URL = "https://realpython.com/"
+BASE_URL = "https://moz.com/"
 
 
 def main():
