@@ -36,10 +36,7 @@ def get_connection():
 
 def normalize_query(value: str) -> str:
     """
-    Normalize Arabic search text:
-    - Remove Arabic diacritics and tatweel.
-    - Normalize common Alef variants.
-    - Normalize Alef Maksura and Hamza forms.
+    Normalize Arabic search text.
     """
     value = value.strip()
 
@@ -64,8 +61,7 @@ def normalize_query(value: str) -> str:
 
 def normalized_sql(column: str) -> str:
     """
-    Apply matching Arabic normalization to database text.
-    No database extension or schema change is required.
+    Apply Arabic normalization to database text.
     """
     return f"""
         translate(
@@ -137,9 +133,10 @@ async def lifespan(app):
 app = FastAPI(
     title="FINDLYX Search API",
     description="The community search engine API",
-    version="0.6.0",
+    version="0.6.1",
     lifespan=lifespan
 )
+
 
 app.add_middleware(
     CORSMiddleware,
@@ -164,7 +161,7 @@ class CrawlRequest(BaseModel):
 def home():
     return {
         "name": "FINDLYX Search API",
-        "version": "0.6.0",
+        "version": "0.6.1",
         "database_configured": bool(DATABASE_URL),
         "crawler_configured": bool(CRAWLER_API_KEY)
     }
@@ -380,16 +377,32 @@ def run_crawler(
         with get_connection() as conn:
             for document in documents:
                 conn.execute("""
-                    INSERT INTO web_documents (title, url, content)
-                    VALUES (%s, %s, %s)
+                    INSERT INTO web_documents (
+                        title,
+                        url,
+                        description,
+                        content,
+                        domain,
+                        crawled_at,
+                        http_status
+                    )
+                    VALUES (%s, %s, %s, %s, %s, NOW(), %s)
+
                     ON CONFLICT (url)
                     DO UPDATE SET
                         title = EXCLUDED.title,
-                        content = EXCLUDED.content
+                        description = EXCLUDED.description,
+                        content = EXCLUDED.content,
+                        domain = EXCLUDED.domain,
+                        crawled_at = NOW(),
+                        http_status = EXCLUDED.http_status
                 """, (
                     document["title"],
                     document["url"],
-                    document["content"]
+                    document.get("description", ""),
+                    document["content"],
+                    document.get("domain", ""),
+                    document.get("http_status", 200)
                 ))
 
                 saved += 1
@@ -397,7 +410,7 @@ def run_crawler(
             conn.commit()
 
         logger.info(
-            "Crawler finished: %s documents saved",
+            "Crawler finished: %s documents saved or updated",
             saved
         )
 
