@@ -1,4 +1,3 @@
-
 import os
 import logging
 import secrets
@@ -10,7 +9,7 @@ import psycopg
 from psycopg.rows import dict_row
 from fastapi import FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from crawler import crawl
 
@@ -73,31 +72,6 @@ def initialize_database():
             ON web_documents USING GIN(search_vector_multi)
         """)
 
-        samples = [
-            (
-                "Welcome to FINDLYX",
-                "https://findlyx.example/welcome",
-                "FINDLYX is a community-driven search engine project."
-            ),
-            (
-                "The Open Web",
-                "https://findlyx.example/open-web",
-                "Discover websites and information across the open web."
-            ),
-            (
-                "Search Technology",
-                "https://findlyx.example/search",
-                "Search engines help people find useful information online."
-            )
-        ]
-
-        for title, url, content in samples:
-            conn.execute("""
-                INSERT INTO web_documents (title, url, content)
-                VALUES (%s, %s, %s)
-                ON CONFLICT (url) DO NOTHING
-            """, (title, url, content))
-
         conn.commit()
 
 
@@ -115,7 +89,7 @@ async def lifespan(app):
 app = FastAPI(
     title="FINDLYX Search API",
     description="The community search engine API",
-    version="0.4.0",
+    version="0.5.0",
     lifespan=lifespan
 )
 
@@ -129,7 +103,9 @@ app.add_middleware(
 
 
 class SearchRequest(BaseModel):
-    query: str
+    query: str = Field(min_length=1, max_length=200)
+    limit: int = Field(default=20, ge=1, le=50)
+    offset: int = Field(default=0, ge=0, le=100000)
 
 
 class CrawlRequest(BaseModel):
@@ -140,7 +116,7 @@ class CrawlRequest(BaseModel):
 def home():
     return {
         "name": "FINDLYX Search API",
-        "version": "0.4.0",
+        "version": "0.5.0",
         "database_configured": bool(DATABASE_URL),
         "crawler_configured": bool(CRAWLER_API_KEY)
     }
@@ -156,6 +132,7 @@ def health():
             "status": "healthy",
             "database": "connected"
         }
+
     except Exception:
         logger.exception("Health check failed")
 
@@ -173,7 +150,9 @@ def stats():
                 "SELECT COUNT(*) AS total FROM web_documents"
             ).fetchone()
 
-        return {"indexed_documents": result["total"]}
+        return {
+            "indexed_documents": result["total"]
+        }
 
     except Exception:
         logger.exception("Stats request failed")
@@ -188,47 +167,91 @@ def search(request: SearchRequest):
     query = request.query.strip()
 
     if not query:
-        return {"query": query, "total": 0, "results": []}
+        return {
+            "query": query,
+            "total": 0,
+            "limit": request.limit,
+            "offset": request.offset,
+            "results": []
+        }
+
+    pattern = f"%{query}%"
+
+    where_clause = """
+        (
+            search_vector_multi @@ plainto_tsquery('simple', %s)
+            OR search_vector @@ plainto_tsquery('english', %s)
+            OR title ILIKE %s
+            OR content ILIKE %s
+        )
+    """
 
     try:
-        pattern = f"%{query}%"
-
         with get_connection() as conn:
-            results = conn.execute("""
-                SELECT
-                    id,
-                    title,
-                    url,
-                    content AS description
-                FROM web_documents
-                WHERE
-                    search_vector_multi @@ plainto_tsquery('simple', %s)
-                    OR search_vector @@ plainto_tsquery('english', %s)
-                    OR title ILIKE %s
-                    OR content ILIKE %s
-                ORDER BY GREATEST(
-                    ts_rank(
-                        search_vector_multi,
-                        plainto_tsquery('simple', %s)
-                    ),
-                    ts_rank(
-                        search_vector,
-                        plainto_tsquery('english', %s)
-                    )
-                ) DESC
-                LIMIT 20
-            """, (
-                query,
-                query,
-                pattern,
-                pattern,
-                query,
-                query
-            )).fetchall()
+
+            count_result = conn.execute(
+                f"""
+                    SELECT COUNT(*) AS total
+                    FROM web_documents
+                    WHERE {where_clause}
+                """,
+                (
+                    query,
+                    query,
+                    pattern,
+                    pattern
+                )
+            ).fetchone()
+
+            total = count_result["total"]
+
+            results = conn.execute(
+                f"""
+                    SELECT
+                        id,
+                        title,
+                        url,
+                        LEFT(content, 320) AS description
+                    FROM web_documents
+                    WHERE {where_clause}
+                    ORDER BY
+                        CASE
+                            WHEN LOWER(title) = LOWER(%s) THEN 3
+                            WHEN title ILIKE %s THEN 2
+                            ELSE 0
+                        END DESC,
+                        GREATEST(
+                            ts_rank(
+                                search_vector_multi,
+                                plainto_tsquery('simple', %s)
+                            ),
+                            ts_rank(
+                                search_vector,
+                                plainto_tsquery('english', %s)
+                            )
+                        ) DESC
+                    LIMIT %s
+                    OFFSET %s
+                """,
+                (
+                    query,
+                    query,
+                    pattern,
+                    pattern,
+                    query,
+                    pattern,
+                    query,
+                    query,
+                    request.limit,
+                    request.offset
+                )
+            ).fetchall()
 
         return {
             "query": query,
-            "total": len(results),
+            "total": total,
+            "limit": request.limit,
+            "offset": request.offset,
             "results": results
         }
 
