@@ -1,4 +1,3 @@
-
 import http.client
 import ipaddress
 import logging
@@ -22,16 +21,21 @@ MAX_REDIRECTS = 5
 DEFAULT_DELAY = 2.0
 MAX_DELAY = 30.0
 
+SKIP_TAGS = {
+    "script", "style", "noscript", "svg",
+    "nav", "footer", "header", "aside",
+    "form", "iframe", "template"
+}
+
 
 def _parse_url(url):
-    """Parse and strictly validate the URL structure."""
     if not isinstance(url, str) or not url:
         raise ValueError("Invalid URL")
 
     if len(url) > 4096 or "\\" in url:
         raise ValueError("Invalid URL")
 
-    if any(ord(char) < 32 or ord(char) == 127 for char in url):
+    if any(ord(c) < 32 or ord(c) == 127 for c in url):
         raise ValueError("Control characters are not allowed")
 
     parsed = urllib.parse.urlsplit(url)
@@ -48,7 +52,7 @@ def _parse_url(url):
     host = parsed.hostname
 
     if "%" in host:
-        raise ValueError("Scoped or encoded hostnames are not allowed")
+        raise ValueError("Encoded hostnames are not allowed")
 
     host = host.rstrip(".").lower()
 
@@ -95,12 +99,9 @@ def _is_public_ip(value):
 
 
 def _resolve_public_addresses(hostname, port):
-    """
-    Resolve once and reject the hostname if ANY returned address
-    is not globally routable. Connections use these exact IPs.
-    """
     try:
         literal = ipaddress.ip_address(hostname)
+
         if not _is_public_ip(str(literal)):
             raise ValueError("Non-public IP address blocked")
 
@@ -113,9 +114,7 @@ def _resolve_public_addresses(hostname, port):
 
     try:
         results = socket.getaddrinfo(
-            hostname,
-            port,
-            type=socket.SOCK_STREAM
+            hostname, port, type=socket.SOCK_STREAM
         )
     except OSError as exc:
         raise ValueError("DNS resolution failed") from exc
@@ -143,13 +142,38 @@ def _resolve_public_addresses(hostname, port):
 
 
 def _origin(parsed, hostname, port):
-    """Return a normalized origin for same-origin checks."""
     host = f"[{hostname}]" if ":" in hostname else hostname
     return f"{parsed.scheme.lower()}://{host}:{port}"
 
 
+def _normalize_url(url):
+    parsed, hostname, port = _parse_url(url)
+
+    host = f"[{hostname}]" if ":" in hostname else hostname
+
+    path = parsed.path or "/"
+    path = urllib.parse.quote(
+        urllib.parse.unquote(path),
+        safe="/%:@!$&'()*+,;=-._~"
+    )
+
+    query = urllib.parse.quote(
+        parsed.query,
+        safe="/?%:@!$&'()*+,;=-._~"
+    )
+
+    normalized = urllib.parse.urlunsplit((
+        parsed.scheme.lower(),
+        host,
+        path,
+        query,
+        ""
+    ))
+
+    return normalized
+
+
 def validate_url(url):
-    """Return True only for structurally valid URLs resolving publicly."""
     try:
         parsed, hostname, port = _parse_url(url)
         _resolve_public_addresses(hostname, port)
@@ -159,42 +183,32 @@ def validate_url(url):
 
 
 class PinnedHTTPConnection(http.client.HTTPConnection):
-    """HTTP connection that connects to a previously validated IP."""
-
     def __init__(self, hostname, port, address):
         super().__init__(hostname, port, timeout=TIMEOUT)
         self.address = address
 
     def connect(self):
         self.sock = socket.create_connection(
-            (self.address, self.port),
-            self.timeout
+            (self.address, self.port), self.timeout
         )
 
 
 class PinnedHTTPSConnection(http.client.HTTPSConnection):
-    """HTTPS connection pinned to a validated IP with normal TLS checks."""
-
     def __init__(self, hostname, port, address):
         context = ssl.create_default_context()
         super().__init__(
-            hostname,
-            port,
-            timeout=TIMEOUT,
-            context=context
+            hostname, port, timeout=TIMEOUT, context=context
         )
         self.address = address
 
     def connect(self):
         raw_socket = socket.create_connection(
-            (self.address, self.port),
-            self.timeout
+            (self.address, self.port), self.timeout
         )
 
         try:
             self.sock = self._context.wrap_socket(
-                raw_socket,
-                server_hostname=self.host
+                raw_socket, server_hostname=self.host
             )
         except Exception:
             raw_socket.close()
@@ -202,12 +216,6 @@ class PinnedHTTPSConnection(http.client.HTTPSConnection):
 
 
 def _request(url, accept):
-    """
-    Make a direct request without environment proxies.
-    DNS is resolved and checked, then the socket connects to
-    one of those exact checked IP addresses.
-    Redirects are manually validated and limited.
-    """
     current_url = url
     original_origin = None
 
@@ -234,11 +242,6 @@ def _request(url, accept):
             )
 
         host_header = f"[{hostname}]" if ":" in hostname else hostname
-
-        if parsed.scheme.lower() == "https":
-            host_header += ":443" if port != 443 else ""
-        else:
-            host_header += ":80" if port != 80 else ""
 
         last_error = None
 
@@ -308,56 +311,46 @@ def _request(url, accept):
                 if connection is not None:
                     connection.close()
 
-                # Do not retry a rejected redirect or oversized response.
                 if isinstance(exc, ValueError):
                     raise
 
         else:
             if last_error:
                 raise last_error
-            raise ValueError("Could not connect to the public host")
-
-        # A redirect was followed; continue with its validated URL.
+            raise ValueError("Could not connect to public host")
 
     raise ValueError("Redirect processing failed")
 
 
 def fetch(url):
-    """Fetch a permitted HTML page."""
-    data, status, final_url, headers = _request(
-        url,
-        "text/html"
-    )
+    data, status, final_url, headers = _request(url, "text/html")
 
     content_type = headers.get("content-type", "").lower()
 
-    if "text/html" not in content_type:
-        return None, status, final_url
-
-    if status != 200:
+    if "text/html" not in content_type or status != 200:
         return None, status, final_url
 
     return data, status, final_url
 
 
 def fetch_robots(robots_url):
-    """Fetch robots.txt using the same pinned and restricted transport."""
     data, status, final_url, _ = _request(
-        robots_url,
-        "text/plain,*/*"
+        robots_url, "text/plain,*/*"
     )
-
     return data, status, final_url
 
 
 class PageParser(HTMLParser):
     def __init__(self):
-        super().__init__()
+        super().__init__(convert_charrefs=True)
         self.title = []
         self.text = []
         self.links = []
+        self.description = ""
+        self.base_href = None
         self.in_title = False
-        self.skip = 0
+        self.skip_depth = 0
+        self.skip_stack = []
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
@@ -365,19 +358,37 @@ class PageParser(HTMLParser):
         if tag == "title":
             self.in_title = True
 
-        if tag in ("script", "style", "noscript", "svg"):
-            self.skip += 1
+        if tag in SKIP_TAGS:
+            self.skip_depth += 1
+            self.skip_stack.append(tag)
+            return
+
+        if tag == "base" and attrs.get("href") and not self.base_href:
+            self.base_href = attrs["href"]
+
+        if tag == "meta":
+            name = (attrs.get("name") or "").lower()
+
+            if name == "description" and not self.description:
+                self.description = attrs.get("content", "").strip()
 
         if tag == "a" and attrs.get("href"):
             if len(self.links) < MAX_LINKS:
                 self.links.append(attrs["href"])
 
+    def handle_startendtag(self, tag, attrs):
+        self.handle_starttag(tag, attrs)
+        self.handle_endtag(tag)
+
     def handle_endtag(self, tag):
         if tag == "title":
             self.in_title = False
 
-        if tag in ("script", "style", "noscript", "svg"):
-            self.skip = max(0, self.skip - 1)
+        if tag in SKIP_TAGS:
+            if tag in self.skip_stack:
+                index = len(self.skip_stack) - 1 - self.skip_stack[::-1].index(tag)
+                self.skip_stack.pop(index)
+                self.skip_depth = len(self.skip_stack)
 
     def handle_data(self, data):
         value = " ".join(data.split())
@@ -388,12 +399,11 @@ class PageParser(HTMLParser):
         if self.in_title:
             self.title.append(value)
 
-        if not self.skip:
+        if self.skip_depth == 0:
             self.text.append(value)
 
 
 def get_robots(url):
-    """Return robots rules and a safe crawl delay."""
     try:
         parsed, hostname, port = _parse_url(url)
 
@@ -430,10 +440,7 @@ def get_robots(url):
         ) != _origin(final_parsed, final_host, final_port):
             return None, DEFAULT_DELAY
 
-        lines = data.decode(
-            "utf-8", errors="replace"
-        ).splitlines()
-
+        lines = data.decode("utf-8", errors="replace").splitlines()
         parser.parse(lines)
 
         delay = parser.crawl_delay("FINDLYXBot")
@@ -452,16 +459,21 @@ def get_robots(url):
 
     except Exception as exc:
         logger.warning(
-            "Could not verify robots.txt for %s: %s",
-            url,
-            exc
+            "Could not verify robots.txt for %s: %s", url, exc
         )
         return None, DEFAULT_DELAY
 
 
 def crawl(seed_urls):
-    """Crawl a small number of public pages while respecting robots.txt."""
-    queue = list(dict.fromkeys(seed_urls))[:MAX_SEEDS]
+    queue = []
+
+    for seed in seed_urls[:MAX_SEEDS]:
+        try:
+            normalized = _normalize_url(seed)
+            if normalized not in queue:
+                queue.append(normalized)
+        except Exception:
+            continue
 
     visited = set()
     robots_cache = {}
@@ -479,15 +491,15 @@ def crawl(seed_urls):
         try:
             parsed_url, hostname, port = _parse_url(url)
             origin = _origin(parsed_url, hostname, port)
-
-            # Resolve and validate before processing the URL.
             _resolve_public_addresses(hostname, port)
-
         except Exception:
             continue
 
         if origin not in robots_cache:
             robots_cache[origin] = get_robots(url)
+
+            # robots.txt is also a request to this host.
+            last_request[origin] = time.monotonic()
 
         robots, delay = robots_cache[origin]
 
@@ -514,11 +526,9 @@ def crawl(seed_urls):
 
             final_parts, final_host, final_port = _parse_url(final_url)
 
-            final_origin = _origin(
+            if _origin(
                 final_parts, final_host, final_port
-            )
-
-            if final_origin != origin:
+            ) != origin:
                 continue
 
             parser = PageParser()
@@ -527,23 +537,47 @@ def crawl(seed_urls):
 
             title = " ".join(parser.title).strip() or final_url
             content = " ".join(parser.text).strip()
+            description = " ".join(parser.description.split())
 
             if not content:
                 continue
 
             documents.append({
                 "title": title[:500],
-                "url": final_url,
+                "url": _normalize_url(final_url),
                 "content": content[:50000],
                 "domain": final_host.lower(),
-                "http_status": status
+                "http_status": status,
+                "description": description[:1000]
             })
 
-            for link in parser.links[:MAX_LINKS]:
-                absolute = urllib.parse.urljoin(final_url, link)
-                absolute = urllib.parse.urldefrag(absolute)[0]
+            base_url = final_url
 
+            if parser.base_href:
                 try:
+                    candidate_base = urllib.parse.urljoin(
+                        final_url, parser.base_href
+                    )
+                    candidate_base = _normalize_url(candidate_base)
+
+                    base_parts, base_host, base_port = _parse_url(
+                        candidate_base
+                    )
+
+                    if _origin(
+                        base_parts, base_host, base_port
+                    ) == origin:
+                        _resolve_public_addresses(base_host, base_port)
+                        base_url = candidate_base
+
+                except Exception:
+                    base_url = final_url
+
+            for link in parser.links[:MAX_LINKS]:
+                try:
+                    absolute = urllib.parse.urljoin(base_url, link)
+                    absolute = _normalize_url(absolute)
+
                     link_parts, link_host, link_port = _parse_url(
                         absolute
                     )
@@ -558,19 +592,13 @@ def crawl(seed_urls):
                     if absolute in visited or absolute in queue:
                         continue
 
-                    # Reject unsafe DNS answers before queueing.
                     _resolve_public_addresses(link_host, link_port)
-
                     queue.append(absolute)
 
                 except Exception:
                     continue
 
         except Exception as exc:
-            logger.warning(
-                "Could not crawl %s: %s",
-                url,
-                exc
-            )
+            logger.warning("Could not crawl %s: %s", url, exc)
 
     return documents
