@@ -3,12 +3,6 @@ name: Sitemap isolated tests
 
 on:
   workflow_dispatch:
-    inputs:
-      run_live_test:
-        description: "Run isolated live sitemap network test"
-        required: true
-        type: boolean
-        default: false
 
 permissions:
   contents: read
