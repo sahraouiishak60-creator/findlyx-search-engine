@@ -2,6 +2,7 @@ import os
 import logging
 import secrets
 import threading
+import re
 from contextlib import asynccontextmanager
 from typing import Optional
 
@@ -31,6 +32,53 @@ def get_connection():
         row_factory=dict_row,
         connect_timeout=10
     )
+
+
+def normalize_query(value: str) -> str:
+    """
+    Normalize Arabic search text:
+    - Remove Arabic diacritics and tatweel.
+    - Normalize common Alef variants.
+    - Normalize Alef Maksura and Hamza forms.
+    """
+    value = value.strip()
+
+    value = re.sub(
+        r"[\u064B-\u065F\u0670\u0640]",
+        "",
+        value
+    )
+
+    value = value.translate(str.maketrans({
+        "أ": "ا",
+        "إ": "ا",
+        "آ": "ا",
+        "ٱ": "ا",
+        "ى": "ي",
+        "ؤ": "و",
+        "ئ": "ي"
+    }))
+
+    return value
+
+
+def normalized_sql(column: str) -> str:
+    """
+    Apply matching Arabic normalization to database text.
+    No database extension or schema change is required.
+    """
+    return f"""
+        translate(
+            regexp_replace(
+                lower(COALESCE({column}, '')),
+                '[ًٌٍَُِّْٰـ]',
+                '',
+                'g'
+            ),
+            'أإآٱىؤئ',
+            'اااايوي'
+        )
+    """
 
 
 def initialize_database():
@@ -89,7 +137,7 @@ async def lifespan(app):
 app = FastAPI(
     title="FINDLYX Search API",
     description="The community search engine API",
-    version="0.5.0",
+    version="0.6.0",
     lifespan=lifespan
 )
 
@@ -116,7 +164,7 @@ class CrawlRequest(BaseModel):
 def home():
     return {
         "name": "FINDLYX Search API",
-        "version": "0.5.0",
+        "version": "0.6.0",
         "database_configured": bool(DATABASE_URL),
         "crawler_configured": bool(CRAWLER_API_KEY)
     }
@@ -164,11 +212,12 @@ def stats():
 
 @app.post("/search")
 def search(request: SearchRequest):
-    query = request.query.strip()
+    original_query = request.query.strip()
+    query = normalize_query(original_query)
 
     if not query:
         return {
-            "query": query,
+            "query": original_query,
             "total": 0,
             "limit": request.limit,
             "offset": request.offset,
@@ -177,12 +226,15 @@ def search(request: SearchRequest):
 
     pattern = f"%{query}%"
 
-    where_clause = """
+    normalized_title = normalized_sql("title")
+    normalized_content = normalized_sql("content")
+
+    where_clause = f"""
         (
             search_vector_multi @@ plainto_tsquery('simple', %s)
             OR search_vector @@ plainto_tsquery('english', %s)
-            OR title ILIKE %s
-            OR content ILIKE %s
+            OR {normalized_title} LIKE %s
+            OR {normalized_content} LIKE %s
         )
     """
 
@@ -214,10 +266,11 @@ def search(request: SearchRequest):
                         LEFT(content, 320) AS description
                     FROM web_documents
                     WHERE {where_clause}
+
                     ORDER BY
                         CASE
-                            WHEN LOWER(title) = LOWER(%s) THEN 100
-                            WHEN title ILIKE %s THEN 30
+                            WHEN {normalized_title} = %s THEN 100
+                            WHEN {normalized_title} LIKE %s THEN 30
                             ELSE 0
                         END DESC,
 
@@ -269,7 +322,7 @@ def search(request: SearchRequest):
             ).fetchall()
 
         return {
-            "query": query,
+            "query": original_query,
             "total": total,
             "limit": request.limit,
             "offset": request.offset,
