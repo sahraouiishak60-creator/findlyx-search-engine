@@ -6,7 +6,8 @@ import ssl
 import time
 import urllib.parse
 import urllib.robotparser
-import xml.etree.ElementTree as ET
+from defusedxml import ElementTree as ET
+from defusedxml.common import DefusedXmlException
 from html.parser import HTMLParser
 
 logger = logging.getLogger("findlyx.crawler")
@@ -519,8 +520,13 @@ def _read_sitemap_locations(data):
     kind is either 'urlset' or 'sitemapindex'.
     """
     try:
-        root = ET.fromstring(data)
-    except ET.ParseError:
+        root = ET.fromstring(
+            data,
+            forbid_dtd=True,
+            forbid_entities=True,
+            forbid_external=True
+        )
+    except (ET.ParseError, DefusedXmlException, ValueError):
         return None, []
 
     kind = _xml_local_name(root.tag)
