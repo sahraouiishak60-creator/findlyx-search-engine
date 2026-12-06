@@ -216,20 +216,40 @@ def search(request: SearchRequest):
                     WHERE {where_clause}
                     ORDER BY
                         CASE
-                            WHEN LOWER(title) = LOWER(%s) THEN 3
-                            WHEN title ILIKE %s THEN 2
+                            WHEN LOWER(title) = LOWER(%s) THEN 100
+                            WHEN title ILIKE %s THEN 30
                             ELSE 0
                         END DESC,
-                        GREATEST(
-                            ts_rank(
+
+                        (
+                            ts_rank_cd(
+                                to_tsvector(
+                                    'simple',
+                                    COALESCE(title, '')
+                                ),
+                                plainto_tsquery('simple', %s),
+                                1
+                            ) * 4.0
+
+                            +
+
+                            ts_rank_cd(
                                 search_vector_multi,
-                                plainto_tsquery('simple', %s)
-                            ),
-                            ts_rank(
-                                search_vector,
-                                plainto_tsquery('english', %s)
+                                plainto_tsquery('simple', %s),
+                                1
                             )
-                        ) DESC
+
+                            +
+
+                            ts_rank_cd(
+                                search_vector,
+                                plainto_tsquery('english', %s),
+                                1
+                            ) * 0.8
+                        ) DESC,
+
+                        id DESC
+
                     LIMIT %s
                     OFFSET %s
                 """,
@@ -240,6 +260,7 @@ def search(request: SearchRequest):
                     pattern,
                     query,
                     pattern,
+                    query,
                     query,
                     query,
                     request.limit,
