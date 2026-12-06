@@ -1,4 +1,3 @@
-
 import unittest
 from unittest.mock import patch
 
@@ -194,6 +193,31 @@ class SitemapTests(unittest.TestCase):
             len(urls),
             crawler.MAX_SITEMAP_URLS
         )
+
+    def test_limits_failed_sitemap_attempts(self):
+        declared = [
+            "https://example.com/sitemap"
+            + str(i)
+            + ".xml"
+            for i in range(10)
+        ]
+
+        with patch.object(
+            crawler,
+            "fetch_sitemap",
+            return_value=(
+                None,
+                404,
+                "https://example.com/sitemap.xml"
+            )
+        ) as fetch:
+            urls = self.discover(declared)
+
+        self.assertEqual(
+            fetch.call_count,
+            crawler.MAX_SITEMAP_FILES
+        )
+        self.assertEqual(urls, [])
 
 
 if __name__ == "__main__":
