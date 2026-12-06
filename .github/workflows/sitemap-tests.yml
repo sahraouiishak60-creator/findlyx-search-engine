@@ -1,0 +1,31 @@
+
+name: Sitemap isolated tests
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_live_test:
+        description: "Run isolated live sitemap network test"
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  branch_guard:
+    if: ${{ github.ref != 'refs/heads/sitemap-test' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Select the test branch
+        run: |
+          echo "Select the sitemap-test branch."
+          exit 1
+
+  test:
+    if: ${{ github.ref == 'refs/heads/sitemap-test' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Confirm test branch
+        run: echo "sitemap-test selected"
