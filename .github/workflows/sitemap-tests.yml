@@ -1,5 +1,5 @@
 
-name: Sitemap isolated tests
+name: FINDLYX isolated tests
 
 on:
   push:
@@ -24,14 +24,11 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install XML security dependency
-        run: python -m pip install "defusedxml>=0.7.1,<1.0"
+      - name: Install backend dependencies
+        run: python -m pip install -r backend/requirements.txt
 
-      - name: Run isolated sitemap tests
+      - name: Run isolated tests
         working-directory: backend
-        run: python -m unittest -v test_sitemap.py
-
-      - name: Run isolated live sitemap test
-        if: ${{ github.event_name == 'workflow_dispatch' }}
-        working-directory: backend
-        run: python test_sitemap_live.py
+        run: |
+          python -m unittest -v test_sitemap.py
+          python -m unittest -v test_database_init.py
