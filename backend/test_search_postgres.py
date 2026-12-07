@@ -44,6 +44,13 @@ class PostgreSQLSearchIntegrationTests(unittest.TestCase):
                     (%s, %s, %s),
                     (%s, %s, %s),
                     (%s, %s, %s),
+                    (%s, %s, %s),
+                    (%s, %s, %s),
+                    (%s, %s, %s),
+                    (%s, %s, %s),
+                    (%s, %s, %s),
+                    (%s, %s, %s),
+                    (%s, %s, %s),
                     (%s, %s, %s)
                 """,
                 (
@@ -61,23 +68,55 @@ class PostgreSQLSearchIntegrationTests(unittest.TestCase):
 
                     "Unrelated Document",
                     "https://test.example/other",
-                    "This document discusses unrelated topics."
+                    "This document discusses unrelated topics.",
+
+                    "آفاق التقنية الحديثة",
+                    "https://test.example/alef",
+                    "مستند لاختبار اختلاف الألف.",
+
+                    "العربية لغة جميلة",
+                    "https://test.example/diacritics",
+                    "مستند لاختبار الحركات والتشكيل.",
+
+                    "يك دليل فارسي",
+                    "https://test.example/persian",
+                    "مستند لاختبار الياء والكاف الفارسيتين.",
+
+                    "مصطفى في المدرسة",
+                    "https://test.example/alif-maqsura",
+                    "اختبار الألف المقصورة والياء.",
+
+                    "مسؤول عن المشروع",
+                    "https://test.example/waw-hamza",
+                    "اختبار الواو والهمزة.",
+
+                    "بيئة البحث الرقمية",
+                    "https://test.example/ya-hamza",
+                    "اختبار الياء والهمزة.",
+
+                    "محرك   بحث   تجريبي",
+                    "https://test.example/whitespace",
+                    "اختبار المسافات المتعددة."
                 )
             )
 
             conn.commit()
 
-    def test_arabic_search_executes_on_postgresql(self):
+    def search_titles(self, query):
         response = main.search(
-            main.SearchRequest(query="إِختبار")
+            main.SearchRequest(query=query)
         )
 
-        self.assertGreaterEqual(response["total"], 1)
+        return [
+            item["title"]
+            for item in response["results"]
+        ]
+
+    def test_arabic_search_executes_on_postgresql(self):
+        titles = self.search_titles("إِختبار")
+
         self.assertTrue(
-            any(
-                "اختبار" in item["title"]
-                for item in response["results"]
-            )
+            any("اختبار" in title for title in titles)
         )
 
     def test_english_full_text_search(self):
@@ -108,6 +147,76 @@ class PostgreSQLSearchIntegrationTests(unittest.TestCase):
 
         self.assertEqual(response["total"], 0)
         self.assertEqual(response["results"], [])
+
+    def test_alef_variants(self):
+        titles = self.search_titles("افاق")
+
+        self.assertIn("آفاق التقنية الحديثة", titles)
+
+    def test_arabic_diacritics_and_alef_wasla(self):
+        titles = self.search_titles("ٱلْعَرَبِيَّة")
+
+        self.assertIn("العربية لغة جميلة", titles)
+
+    def test_persian_yeh_and_kaf(self):
+        titles = self.search_titles("یك")
+
+        self.assertIn("يك دليل فارسي", titles)
+
+    def test_alif_maqsura_matches_yeh(self):
+        titles = self.search_titles("مصطفي")
+
+        self.assertIn("مصطفى في المدرسة", titles)
+
+    def test_waw_hamza_matches_waw(self):
+        titles = self.search_titles("مسوول")
+
+        self.assertIn("مسؤول عن المشروع", titles)
+
+    def test_yeh_hamza_matches_yeh(self):
+        titles = self.search_titles("بيية")
+
+        self.assertIn("بيئة البحث الرقمية", titles)
+
+    def test_repeated_whitespace_is_normalized(self):
+        titles = self.search_titles("محرك     بحث")
+
+        self.assertIn("محرك   بحث   تجريبي", titles)
+
+    def test_taa_marbuta_is_not_merged_with_haa(self):
+        titles = self.search_titles("مدرسه")
+
+        self.assertNotIn("مصطفى في المدرسة", titles)
+        self.assertEqual(
+            main.normalize_query("مدرسه"),
+            "مدرسه"
+        )
+
+    def test_python_normalization_variants(self):
+        self.assertEqual(
+            main.normalize_query("أ إ آ ٱ"),
+            "ا ا ا ا"
+        )
+
+        self.assertEqual(
+            main.normalize_query("ى ي ئ"),
+            "ي ي ي"
+        )
+
+        self.assertEqual(
+            main.normalize_query("ؤ و"),
+            "و و"
+        )
+
+        self.assertEqual(
+            main.normalize_query("ی ک"),
+            "ي ك"
+        )
+
+        self.assertEqual(
+            main.normalize_query("  محرك    بحث  "),
+            "محرك بحث"
+        )
 
 
 if __name__ == "__main__":
