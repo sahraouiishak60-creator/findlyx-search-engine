@@ -37,16 +37,18 @@ def get_connection():
 
 def normalize_query(value: str) -> str:
     """
-    Normalize Arabic search text.
+    Normalize Arabic and Persian search text consistently.
     """
-    value = value.strip()
+    value = value.lower()
 
+    # Remove Arabic diacritics and tatweel.
     value = re.sub(
         r"[\u064B-\u065F\u0670\u0640]",
         "",
         value
     )
 
+    # Normalize common Arabic and Persian letter variants.
     value = value.translate(str.maketrans({
         "أ": "ا",
         "إ": "ا",
@@ -54,26 +56,38 @@ def normalize_query(value: str) -> str:
         "ٱ": "ا",
         "ى": "ي",
         "ؤ": "و",
-        "ئ": "ي"
+        "ئ": "ي",
+        "ی": "ي",
+        "ک": "ك"
     }))
+
+    # Collapse repeated whitespace and trim both ends.
+    value = re.sub(r"\s+", " ", value).strip()
 
     return value
 
 
 def normalized_sql(column: str) -> str:
     """
-    Apply Arabic normalization to database text.
+    Apply the same Arabic and Persian normalization to database text.
     """
     return f"""
-        translate(
+        btrim(
             regexp_replace(
-                lower(COALESCE({column}, '')),
-                '[ًٌٍَُِّْٰـ]',
-                '',
+                translate(
+                    regexp_replace(
+                        lower(COALESCE({column}, '')),
+                        '[\u064B-\u065F\u0670\u0640]',
+                        '',
+                        'g'
+                    ),
+                    'أإآٱىؤئیک',
+                    'اااايوييك'
+                ),
+                '[[:space:]]+',
+                ' ',
                 'g'
-            ),
-            'أإآٱىؤئ',
-            'اااايوي'
+            )
         )
     """
 
