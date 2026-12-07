@@ -52,39 +52,18 @@ def normalize_query(value: str) -> str:
         "آ": "ا",
         "ٱ": "ا",
         "ى": "ي",
-        "ؤ": "و",
-        "ئ": "ي"
-    }))
-
-    return value
-
-
-def normalized_sql(column: str) -> str:
-    """
-    Apply Arabic normalization to database text.
-    """
-    return f"""
-        translate(
-            regexp_replace(
-                lower(COALESCE({column}, '')),
-                '[ًٌٍَُِّْٰـ]',
-                '',
-                'g'
-            ),
-            'أإآٱىؤئ',
-            'اااايوي'
-        )
-    """
-
-
-def initialize_database():
+        def initialize_database():
     with get_connection() as conn:
         conn.execute("""
             CREATE TABLE IF NOT EXISTS web_documents (
                 id SERIAL PRIMARY KEY,
                 title TEXT NOT NULL,
                 url TEXT NOT NULL UNIQUE,
+                description TEXT NOT NULL DEFAULT '',
                 content TEXT NOT NULL,
+                domain TEXT NOT NULL DEFAULT '',
+                crawled_at TIMESTAMPTZ,
+                http_status INTEGER,
                 created_at TIMESTAMPTZ DEFAULT NOW(),
                 search_vector TSVECTOR GENERATED ALWAYS AS (
                     to_tsvector(
@@ -95,10 +74,50 @@ def initialize_database():
             )
         """)
 
+        # Safely upgrade existing tables without deleting old data.
+        conn.execute("""
+            ALTER TABLE web_documents
+            ADD COLUMN IF NOT EXISTS description TEXT NOT NULL DEFAULT ''
+        """)
+
+        conn.execute("""
+            ALTER TABLE web_documents
+            ADD COLUMN IF NOT EXISTS domain TEXT NOT NULL DEFAULT ''
+        """)
+
+        conn.execute("""
+            ALTER TABLE web_documents
+            ADD COLUMN IF NOT EXISTS crawled_at TIMESTAMPTZ
+        """)
+
+        conn.execute("""
+            ALTER TABLE web_documents
+            ADD COLUMN IF NOT EXISTS http_status INTEGER
+        """)
+
         conn.execute("""
             CREATE INDEX IF NOT EXISTS web_documents_search_idx
             ON web_documents USING GIN(search_vector)
         """)
+
+        conn.execute("""
+            ALTER TABLE web_documents
+            ADD COLUMN IF NOT EXISTS search_vector_multi TSVECTOR
+            GENERATED ALWAYS AS (
+                to_tsvector(
+                    'simple',
+                    coalesce(title, '') || ' ' || coalesce(content, '')
+                )
+            ) STORED
+        """)
+
+        conn.execute("""
+            CREATE INDEX IF NOT EXISTS web_documents_search_multi_idx
+            ON web_documents USING GIN(search_vector_multi)
+        """)
+
+        conn.commit()
+
 
         conn.execute("""
             ALTER TABLE web_documents
