@@ -33,3 +33,4 @@ jobs:
         run: |
           python -m unittest -v backend.test_sitemap
           python -m unittest -v test_database_init
+          python -m unittest -v backend.test_search_api
